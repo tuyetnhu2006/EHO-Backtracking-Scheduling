@@ -1,0 +1,14 @@
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Project archives
+*.zip
+
+# Virtual environments
+venv/
+.venv/
+
+# IDE
+.idea/
+.vscode/
