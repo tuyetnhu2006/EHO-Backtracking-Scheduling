@@ -1,0 +1,75 @@
+
+{
+    "startDate": "2026-12-21",
+    "minRestHours": 8,
+    "department": "Quán cà phê mẫu",
+    "shifts": [
+        {
+            "name": "Ca sáng",
+            "startHour": 7,
+            "hours": 8,
+            "night": false
+        },
+        {
+            "name": "Ca tối",
+            "startHour": 15,
+            "hours": 8,
+            "night": true
+        }
+    ],
+    "employees": [
+        {
+            "id": "NV001",
+            "name": "Nguyễn Hoài An",
+            "skills": ["Pha chế", "Phục vụ"],
+            "targetHours": 32,
+            "targetNights": 1,
+            "unavailable": [],
+            "wishes": []
+        },
+        {
+            "id": "NV002",
+            "name": "Trần Kim Anh",
+            "skills": ["Pha chế"],
+            "targetHours": 32,
+            "targetNights": 2,
+            "unavailable": [],
+            "wishes": []
+        },
+        {
+            "id": "NV003",
+            "name": "Lê Minh Tú",
+            "skills": ["Phục vụ", "Thu ngân"],
+            "targetHours": 32,
+            "targetNights": 1,
+            "unavailable": [],
+            "wishes": []
+        },
+        {
+            "id": "NV004",
+            "name": "Phạm Ngọc Mai",
+            "skills": ["Thu ngân"],
+            "targetHours": 24,
+            "targetNights": 2,
+            "unavailable": [],
+            "wishes": []
+        }
+    ],
+    "demands": [
+        {
+            "shift": "Ca sáng",
+            "role": "Pha chế",
+            "counts": [1, 1, 1, 1, 1, 1, 1]
+        },
+        {
+            "shift": "Ca sáng",
+            "role": "Phục vụ",
+            "counts": [1, 1, 1, 1, 1, 1, 1]
+        },
+        {
+            "shift": "Ca tối",
+            "role": "Thu ngân",
+            "counts": [1, 1, 1, 1, 1, 1, 1]
+        }
+    ]
+}
