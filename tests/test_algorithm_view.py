@@ -25,6 +25,37 @@ class AlgorithmViewTests(unittest.TestCase):
         self.assertFalse(self.state.running)
         self.assertFalse(self.state.notice, self.state.notice)
 
+    def test_week_change_keeps_template_and_clears_old_results(self):
+        state = Session()
+        original = deepcopy(state.data)
+        before = state.version
+        state.results[BT] = {}
+        state.change_week("2026-12-21")
+        self.assertEqual(state.name, "medium.json")
+        self.assertNotEqual(state.version, before)
+        self.assertFalse(state.results)
+        self.assertEqual(state.data["demands"], original["demands"])
+        self.assertIn("21/12/2026 – 27/12/2026", page(state))
+        self.assertIn("27/12", page(state, "/preview"))
+        state.change_week(original["startDate"])
+        self.assertEqual(state.data, original)
+
+    def test_invalid_week_does_not_replace_data(self):
+        version = self.state.version
+        for value in ("2026-12-22", "2026-02-30", "", None):
+            with self.assertRaises(ValueError):
+                self.state.change_week(value)
+        self.assertEqual(self.state.version, version)
+        self.state.clear()
+        self.assertNotIn('id="week"', page(self.state))
+
+    def test_run_with_week_across_year_boundary(self):
+        self.run_and_wait(algorithm=BT, week="2026-12-28")
+        state = self.state
+        self.assertIn("2027-01-03", roster(state.data, state.results[BT])[0]["days"])
+        state.change_week("2026-12-28")
+        self.assertIn(BT, state.results)
+
     def test_compare_and_clear(self):
         self.run_and_wait(algorithm=EHO, compare="", rounds="2", population="6", clans="2")
         self.assertEqual(list(self.state.results), [BT, EHO])
