@@ -1,3 +1,5 @@
+from datetime import date
+import json
 from pathlib import Path
 
 from PyQt6.QtWidgets import *
@@ -7,7 +9,16 @@ from PyQt6.QtWidgets import QHeaderView, QMessageBox
 from core.data_manager import read_data, write_data
 
 
+CHEVRON_DOWN = (
+    Path(__file__).resolve().parents[1] / "wwwroot" / "icons" / "chevron-down.svg"
+).as_posix()
+CHEVRON_UP = (
+    Path(__file__).resolve().parents[1] / "wwwroot" / "icons" / "chevron-up.svg"
+).as_posix()
+
+
 class EmployeePage(QWidget):
+    PAGE_SIZE = 10
 
     def __init__(self):
         super().__init__()
@@ -48,15 +59,38 @@ class EmployeePage(QWidget):
             "Phục vụ"
         ])
         self.position_filter.setMinimumHeight(45)
-        self.position_filter.setStyleSheet("""
+        combo_style = """
             QComboBox{
                 background:white;
                 color:#333333;
                 border:1px solid #DADADA;
                 border-radius:8px;
-                padding-left:10px;
+                padding:0 34px 0 10px;
             }
-        """)
+            QComboBox::drop-down{
+                subcontrol-origin:padding;
+                subcontrol-position:top right;
+                width:30px;
+                border:none;
+                border-left:1px solid #E5E7EB;
+                border-top-right-radius:8px;
+                border-bottom-right-radius:8px;
+            }
+            QComboBox::down-arrow{
+                image:url("__CHEVRON_DOWN__");
+                width:12px;
+                height:12px;
+            }
+            QComboBox QAbstractItemView{
+                background:white;
+                color:#333333;
+                border:1px solid #DADADA;
+                selection-background-color:#DBEAFE;
+                selection-color:#1F1D5A;
+                outline:0;
+            }
+        """.replace("__CHEVRON_DOWN__", CHEVRON_DOWN)
+        self.position_filter.setStyleSheet(combo_style)
 
         self.status_filter = QComboBox()
         self.status_filter.addItems([
@@ -65,17 +99,10 @@ class EmployeePage(QWidget):
             "Đã nghỉ"
         ])
         self.status_filter.setMinimumHeight(45)
-        self.status_filter.setStyleSheet("""
-            QComboBox{
-                background:white;
-                color:#333333;
-                border:1px solid #DADADA;
-                border-radius:8px;
-                padding-left:10px;
-            }
-        """)
+        self.status_filter.setStyleSheet(combo_style)
 
         self.dataset_path = Path(__file__).resolve().parents[1] / "datasets" / "medium.json"
+        self._editing_employee_id = None
         try:
             self.employees = read_data(self.dataset_path)["employees"]
         except (OSError, ValueError) as error:
@@ -92,9 +119,9 @@ class EmployeePage(QWidget):
             for skill in employee["skills"]
         }, key=str.casefold))
 
-        add_btn = QPushButton("+ Thêm nhân viên")
-        add_btn.setMinimumHeight(45)
-        add_btn.setStyleSheet("""
+        self.add_btn = QPushButton("+ Thêm nhân viên")
+        self.add_btn.setMinimumHeight(45)
+        self.add_btn.setStyleSheet("""
             QPushButton{
                 background:#2E7DDB;
                 color:white;
@@ -108,6 +135,7 @@ class EmployeePage(QWidget):
                 background:#2367BC;
             }
         """)
+        self.add_btn.clicked.connect(self.add_employee)
 
         self.clear_btn = QPushButton("Clear")
         self.clear_btn.setMinimumHeight(45)
@@ -131,7 +159,7 @@ class EmployeePage(QWidget):
         search_layout.addWidget(self.position_filter, 2)
         search_layout.addWidget(self.status_filter, 2)
         search_layout.addWidget(self.clear_btn, 1)
-        search_layout.addWidget(add_btn, 1)
+        search_layout.addWidget(self.add_btn, 1)
 
         main_layout.addLayout(search_layout)
 
@@ -200,6 +228,50 @@ class EmployeePage(QWidget):
             }
         """)
 
+        self._current_page = 0
+        self._filtered_employee_indices = list(range(len(self.employees)))
+        pagination_widget = QWidget()
+        pagination_layout = QHBoxLayout(pagination_widget)
+        pagination_layout.setContentsMargins(0, 0, 0, 0)
+        pagination_layout.setSpacing(6)
+
+        self.page_summary_label = QLabel()
+        self.page_summary_label.setStyleSheet("color:#6B7280; background:transparent;")
+        pagination_layout.addWidget(self.page_summary_label)
+        pagination_layout.addStretch()
+
+        self._pagination_button_style = """
+            QPushButton {
+                background:#E8F1FC;
+                color:#1F1D5A;
+                border:none;
+                border-radius:6px;
+                font-weight:bold;
+                min-width:34px;
+                min-height:32px;
+                padding:2px 8px;
+            }
+            QPushButton:hover { background:#D8E8FA; }
+            QPushButton:disabled {
+                background:#F3F4F6;
+                color:#9CA3AF;
+            }
+        """
+        self.previous_page_button = QPushButton("<")
+        self.previous_page_button.setStyleSheet(self._pagination_button_style)
+        self.previous_page_button.clicked.connect(self._previous_page)
+        pagination_layout.addWidget(self.previous_page_button)
+
+        self.page_buttons_layout = QHBoxLayout()
+        self.page_buttons_layout.setSpacing(4)
+        pagination_layout.addLayout(self.page_buttons_layout)
+
+        self.next_page_button = QPushButton(">")
+        self.next_page_button.setStyleSheet(self._pagination_button_style)
+        self.next_page_button.clicked.connect(self._next_page)
+        pagination_layout.addWidget(self.next_page_button)
+        pagination_layout.addStretch()
+
         self._populate_employee_table()
 
         self.search.textChanged.connect(self._filter_employees)
@@ -244,8 +316,91 @@ class EmployeePage(QWidget):
             background:transparent;
         """)
 
-        edit_btn = QPushButton("Chỉnh sửa nhân viên")
-        edit_btn.setStyleSheet("""
+        self.edit_form = QWidget()
+        edit_form_style = """
+            QLineEdit {
+                background:white;
+                color:#333333;
+                border:1px solid #DADADA;
+                border-radius:6px;
+                padding:6px;
+            }
+            QSpinBox {
+                background:white;
+                color:#333333;
+                border:1px solid #DADADA;
+                border-radius:6px;
+                padding:6px 28px 6px 6px;
+            }
+            QSpinBox::up-button {
+                subcontrol-origin:border;
+                subcontrol-position:top right;
+                width:22px;
+                height:16px;
+                border:none;
+                border-left:1px solid #DADADA;
+                border-top-right-radius:6px;
+                border-bottom:1px solid #E5E7EB;
+                background:#F8FAFC;
+            }
+            QSpinBox::down-button {
+                subcontrol-origin:border;
+                subcontrol-position:bottom right;
+                width:22px;
+                height:16px;
+                border:none;
+                border-left:1px solid #DADADA;
+                border-bottom-right-radius:6px;
+                background:#F8FAFC;
+            }
+            QSpinBox::up-button:hover, QSpinBox::down-button:hover {
+                background:#E8F1FC;
+            }
+            QSpinBox::up-arrow {
+                image:url("__CHEVRON_UP__");
+                width:10px;
+                height:10px;
+            }
+            QSpinBox::down-arrow {
+                image:url("__CHEVRON_DOWN__");
+                width:10px;
+                height:10px;
+            }
+        """.replace("__CHEVRON_UP__", CHEVRON_UP).replace(
+            "__CHEVRON_DOWN__", CHEVRON_DOWN
+        )
+        self.edit_form.setStyleSheet(edit_form_style)
+        edit_form_layout = QVBoxLayout(self.edit_form)
+        edit_form_layout.setContentsMargins(0, 0, 0, 0)
+        self.edit_readonly_info = QLabel()
+        self.edit_readonly_info.setWordWrap(True)
+        self.edit_readonly_info.setStyleSheet("color:#6B7280; background:transparent;")
+        edit_form_layout.addWidget(self.edit_readonly_info)
+
+        edit_fields = QFormLayout()
+        self.sdt_input = QLineEdit()
+        self.skills_input = QLineEdit()
+        self.skills_input.setPlaceholderText("Ví dụ: Pha chế, Phục vụ")
+        self.target_hours_input = QSpinBox()
+        self.target_hours_input.setRange(0, 168)
+        self.target_nights_input = QSpinBox()
+        self.target_nights_input.setRange(0, 7)
+        self.unavailable_input = QLineEdit()
+        self.unavailable_input.setPlaceholderText("Ví dụ: Ngày 1 - Sáng, Ngày 3")
+        self.wishes_input = QLineEdit()
+        self.wishes_input.setPlaceholderText("Ví dụ: Ngày 2 - Tối, Ngày 5")
+
+        edit_fields.addRow("SĐT", self.sdt_input)
+        edit_fields.addRow("Vị trí", self.skills_input)
+        edit_fields.addRow("Giờ mục tiêu", self.target_hours_input)
+        edit_fields.addRow("Ca tối mục tiêu", self.target_nights_input)
+        edit_fields.addRow("Không thể làm", self.unavailable_input)
+        edit_fields.addRow("Nguyện vọng", self.wishes_input)
+        edit_form_layout.addLayout(edit_fields)
+        self.edit_form.hide()
+
+        self.edit_btn = QPushButton("Chỉnh sửa nhân viên")
+        self.edit_btn.setStyleSheet("""
             QPushButton{
                 background:#2E7DDB;
                 color:white;
@@ -259,6 +414,7 @@ class EmployeePage(QWidget):
                 background:#2367BC;
             }
         """)
+        self.edit_btn.clicked.connect(self.start_edit)
 
         self.delete_btn = QPushButton("Xóa")
         self.delete_btn.setStyleSheet("""
@@ -278,20 +434,438 @@ class EmployeePage(QWidget):
         self.delete_btn.clicked.connect(self.delete_employee)
         self.delete_btn.hide()
 
+        self.save_btn = QPushButton("Lưu")
+        self.save_btn.setStyleSheet("""
+            QPushButton{
+                background:#16A34A;
+                color:white;
+                border:none;
+                border-radius:8px;
+                padding:10px;
+                font-weight:bold;
+            }
+            QPushButton:hover{ background:#15803D; }
+        """)
+        self.save_btn.clicked.connect(self.save_employee_changes)
+        self.save_btn.hide()
+
+        self.cancel_btn = QPushButton("Hủy")
+        self.cancel_btn.setStyleSheet("""
+            QPushButton{
+                background:#E5E7EB;
+                color:#333333;
+                border:none;
+                border-radius:8px;
+                padding:10px;
+                font-weight:bold;
+            }
+            QPushButton:hover{ background:#D1D5DB; }
+        """)
+        self.cancel_btn.clicked.connect(self.cancel_edit)
+        self.cancel_btn.hide()
+
         detail_layout.addWidget(avatar)
         detail_layout.addWidget(self.detail_name)
         detail_layout.addSpacing(10)
         detail_layout.addWidget(self.detail_info)
+        detail_layout.addWidget(self.edit_form)
         detail_layout.addStretch()
         action_layout = QHBoxLayout()
-        action_layout.addWidget(edit_btn)
+        action_layout.addWidget(self.edit_btn)
         action_layout.addWidget(self.delete_btn)
+        action_layout.addWidget(self.save_btn)
+        action_layout.addWidget(self.cancel_btn)
         detail_layout.addLayout(action_layout)
 
-        content_layout.addWidget(self.table, 3)
+        table_panel = QWidget()
+        table_panel_layout = QVBoxLayout(table_panel)
+        table_panel_layout.setContentsMargins(0, 0, 0, 0)
+        table_panel_layout.setSpacing(8)
+        table_panel_layout.addWidget(self.table)
+        table_panel_layout.addWidget(pagination_widget)
+
+        content_layout.addWidget(table_panel, 3)
         content_layout.addWidget(detail, 1)
 
         main_layout.addLayout(content_layout)
+        self._filter_employees()
+
+    def add_employee(self):
+        try:
+            initial_data = read_data(self.dataset_path)
+        except (OSError, ValueError) as error:
+            QMessageBox.critical(self, "Không thể tải dữ liệu nhân viên", str(error))
+            return
+
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Thêm nhân viên")
+        dialog.setModal(True)
+        dialog.setMinimumWidth(460)
+        dialog.setStyleSheet(self.edit_form.styleSheet())
+
+        dialog_layout = QVBoxLayout(dialog)
+        dialog_layout.setContentsMargins(22, 18, 22, 18)
+        dialog_layout.setSpacing(12)
+        fields = QFormLayout()
+
+        id_input = QLineEdit(self._next_employee_id(initial_data["employees"]))
+        id_input.setObjectName("newEmployeeId")
+        id_input.setReadOnly(True)
+        name_input = QLineEdit()
+        name_input.setObjectName("newEmployeeName")
+        phone_input = QLineEdit()
+        phone_input.setObjectName("newEmployeePhone")
+        role_input = QComboBox()
+        role_input.setObjectName("newEmployeeRole")
+        role_input.setStyleSheet(self.position_filter.styleSheet())
+        role_input.addItem("Chọn vị trí")
+        roles = {
+            skill
+            for employee in initial_data["employees"]
+            for skill in employee["skills"]
+        }
+        roles.update(demand["role"] for demand in initial_data["demands"])
+        role_input.addItems(sorted(roles, key=str.casefold))
+
+        target_hours_input = QSpinBox()
+        target_hours_input.setObjectName("newEmployeeTargetHours")
+        target_hours_input.setRange(0, 168)
+        target_hours_input.setStyleSheet(self.edit_form.styleSheet())
+        target_nights_input = QSpinBox()
+        target_nights_input.setObjectName("newEmployeeTargetNights")
+        target_nights_input.setRange(0, 7)
+        target_nights_input.setStyleSheet(self.edit_form.styleSheet())
+        unavailable_input = QLineEdit()
+        unavailable_input.setObjectName("newEmployeeUnavailable")
+        unavailable_input.setPlaceholderText("Ví dụ: Ngày 1 - Sáng, Ngày 3")
+        wishes_input = QLineEdit()
+        wishes_input.setObjectName("newEmployeeWishes")
+        wishes_input.setPlaceholderText("Ví dụ: Ngày 2 - Tối, Ngày 5")
+
+        fields.addRow("Mã nhân viên", id_input)
+        fields.addRow("Họ và tên", name_input)
+        fields.addRow("SĐT", phone_input)
+        fields.addRow("Vị trí", role_input)
+        fields.addRow("Giờ mục tiêu", target_hours_input)
+        fields.addRow("Ca tối mục tiêu", target_nights_input)
+        fields.addRow("Không thể làm", unavailable_input)
+        fields.addRow("Nguyện vọng", wishes_input)
+        dialog_layout.addLayout(fields)
+
+        action_layout = QHBoxLayout()
+        action_layout.addStretch()
+        save_button = QPushButton("Lưu")
+        save_button.setObjectName("newEmployeeSave")
+        save_button.setStyleSheet(self.save_btn.styleSheet())
+        cancel_button = QPushButton("Hủy")
+        cancel_button.setObjectName("newEmployeeCancel")
+        cancel_button.setStyleSheet(self.cancel_btn.styleSheet())
+        action_layout.addWidget(save_button)
+        action_layout.addWidget(cancel_button)
+        dialog_layout.addLayout(action_layout)
+
+        saved_data = None
+
+        def save_new_employee():
+            nonlocal saved_data
+            try:
+                data = read_data(self.dataset_path)
+                employee_id = self._next_employee_id(data["employees"])
+                id_input.setText(employee_id)
+                if role_input.currentIndex() == 0:
+                    raise ValueError("Hãy chọn vị trí cho nhân viên.")
+
+                shifts = {shift["name"] for shift in data["shifts"]}
+                employee = {
+                    "id": employee_id,
+                    "name": name_input.text().strip(),
+                    "sdt": phone_input.text().strip(),
+                    "status": "Đang làm",
+                    "skills": [role_input.currentText()],
+                    "targetHours": target_hours_input.value(),
+                    "targetNights": target_nights_input.value(),
+                    "unavailable": self._parse_requests(
+                        unavailable_input.text(),
+                        "Không thể làm",
+                        shifts
+                    ),
+                    "wishes": self._parse_requests(
+                        wishes_input.text(),
+                        "Nguyện vọng",
+                        shifts
+                    ),
+                }
+                data["employees"].append(employee)
+                write_data(self.dataset_path, data)
+            except ValueError as error:
+                QMessageBox.warning(dialog, "Dữ liệu không hợp lệ", str(error))
+                return
+            except OSError as error:
+                QMessageBox.critical(dialog, "Không thể lưu nhân viên", str(error))
+                return
+
+            saved_data = data
+            dialog.accept()
+
+        def cancel_new_employee():
+            for field in (name_input, phone_input, unavailable_input, wishes_input):
+                field.clear()
+            role_input.setCurrentIndex(0)
+            target_hours_input.setValue(0)
+            target_nights_input.setValue(0)
+            dialog.reject()
+
+        save_button.clicked.connect(save_new_employee)
+        cancel_button.clicked.connect(cancel_new_employee)
+
+        if dialog.exec() != QDialog.DialogCode.Accepted or saved_data is None:
+            return
+
+        self.employees = saved_data["employees"]
+        self._refresh_position_filter()
+        self.search.clear()
+        self.position_filter.setCurrentIndex(0)
+        self.status_filter.setCurrentIndex(0)
+        self._populate_employee_table()
+        self._filter_employees()
+        new_row = next(
+            index for index, employee in enumerate(self.employees)
+            if employee["id"] == id_input.text()
+        )
+        self._current_page = new_row // self.PAGE_SIZE
+        self._display_current_page()
+        self.table.selectRow(new_row)
+        QMessageBox.information(
+            self,
+            "Đã thêm nhân viên",
+            f'Đã lưu hồ sơ nhân viên {id_input.text()}.'
+        )
+
+    @staticmethod
+    def _next_employee_id(employees):
+        suffixes = [
+            employee["id"][2:]
+            for employee in employees
+            if employee["id"].startswith("NV") and employee["id"][2:].isdigit()
+        ]
+        width = max((len(suffix) for suffix in suffixes), default=2)
+        next_number = max((int(suffix) for suffix in suffixes), default=0) + 1
+        return f"NV{next_number:0{width}d}"
+
+    def _employee_has_future_assignments(self, employee):
+        schedule_path = self.dataset_path.with_name("schedules.json")
+        try:
+            schedule_data = json.loads(schedule_path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return False
+        except json.JSONDecodeError as error:
+            raise ValueError("Không đọc được dữ liệu lịch phân ca.") from error
+
+        if not isinstance(schedule_data, dict) or not isinstance(schedule_data.get("schedules"), dict):
+            raise ValueError("Dữ liệu lịch phân ca không đúng cấu trúc.")
+
+        identifiers = {employee["id"].casefold(), employee["name"].casefold()}
+        today = date.today()
+        for day_text, shifts in schedule_data["schedules"].items():
+            try:
+                scheduled_day = date.fromisoformat(day_text)
+            except (TypeError, ValueError) as error:
+                raise ValueError("Ngày trong dữ liệu lịch phân ca không hợp lệ.") from error
+            if scheduled_day < today:
+                continue
+            if not isinstance(shifts, dict):
+                raise ValueError("Dữ liệu ca làm trong lịch không hợp lệ.")
+            for assigned_employees in shifts.values():
+                if not isinstance(assigned_employees, list):
+                    raise ValueError("Danh sách phân công trong lịch không hợp lệ.")
+                if any(
+                    str(assigned).casefold() in identifiers
+                    for assigned in assigned_employees
+                ):
+                    return True
+        return False
+
+    def start_edit(self):
+        if self._editing_employee_id is not None:
+            return
+        row = self.table.currentRow()
+        if row < 0 or row >= len(self.employees):
+            return
+
+        employee = self.employees[row]
+        try:
+            if self._employee_has_future_assignments(employee):
+                QMessageBox.warning(
+                    self,
+                    "Không thể chỉnh sửa",
+                    "Nhân viên đang có lịch phân công từ hôm nay trở đi. "
+                    "Hãy gỡ phân công trước khi chỉnh sửa."
+                )
+                return
+        except (OSError, ValueError) as error:
+            QMessageBox.critical(self, "Không thể kiểm tra lịch", str(error))
+            return
+
+        self._editing_employee_id = employee["id"]
+        self.sdt_input.setText(employee.get("sdt", ""))
+        self.skills_input.setText(", ".join(employee["skills"]))
+        self.target_hours_input.setValue(employee["targetHours"])
+        self.target_nights_input.setValue(employee["targetNights"])
+        self.unavailable_input.setText(self._format_requests(employee["unavailable"]))
+        self.wishes_input.setText(self._format_requests(employee["wishes"]))
+        self.edit_readonly_info.setText(
+            f'Mã NV: {employee["id"]}\n'
+            f'Họ tên: {employee["name"]}\n'
+            f'Trạng thái: {employee.get("status", "Đang làm")}\n'
+            f'Kết thúc ca trước: {employee.get("previousEnd", "Không có")}'
+        )
+        self.detail_info.hide()
+        self.edit_form.show()
+        self.edit_btn.hide()
+        self.delete_btn.hide()
+        self.save_btn.show()
+        self.cancel_btn.show()
+        self._set_editor_navigation_enabled(False)
+
+    def save_employee_changes(self):
+        employee_id = self._editing_employee_id
+        if employee_id is None:
+            return
+
+        try:
+            data = read_data(self.dataset_path)
+            employee_index = next(
+                (index for index, person in enumerate(data["employees"])
+                 if person["id"] == employee_id),
+                None
+            )
+            if employee_index is None:
+                raise ValueError("Nhân viên không còn trong dữ liệu. Hãy tải lại danh sách.")
+
+            employee = data["employees"][employee_index]
+            if self._employee_has_future_assignments(employee):
+                QMessageBox.warning(
+                    self,
+                    "Không thể lưu",
+                    "Nhân viên hiện đã có lịch phân công từ hôm nay trở đi. "
+                    "Hãy gỡ phân công trước khi lưu."
+                )
+                return
+
+            employee["sdt"] = self.sdt_input.text().strip()
+            employee["skills"] = [
+                skill.strip()
+                for skill in self.skills_input.text().split(",")
+                if skill.strip()
+            ]
+            employee["targetHours"] = self.target_hours_input.value()
+            employee["targetNights"] = self.target_nights_input.value()
+            shifts = {shift["name"] for shift in data["shifts"]}
+            employee["unavailable"] = self._parse_requests(
+                self.unavailable_input.text(),
+                "Không thể làm",
+                shifts
+            )
+            employee["wishes"] = self._parse_requests(
+                self.wishes_input.text(),
+                "Nguyện vọng",
+                shifts
+            )
+            write_data(self.dataset_path, data)
+        except ValueError as error:
+            QMessageBox.warning(self, "Dữ liệu không hợp lệ", str(error))
+            return
+        except OSError as error:
+            QMessageBox.critical(self, "Không thể lưu nhân viên", str(error))
+            return
+
+        self._leave_edit_mode()
+        self.employees = data["employees"]
+        self._refresh_position_filter()
+        self.table.clearSelection()
+        self.table.setCurrentCell(-1, -1)
+        self._populate_employee_table()
+        self._filter_employees()
+        saved_row = next(
+            (index for index, person in enumerate(self.employees)
+             if person["id"] == employee_id),
+            None
+        )
+        if saved_row is not None and saved_row in self._filtered_employee_indices:
+            filtered_position = self._filtered_employee_indices.index(saved_row)
+            self._current_page = filtered_position // self.PAGE_SIZE
+            self._display_current_page()
+            self.table.selectRow(saved_row)
+        QMessageBox.information(
+            self,
+            "Đã lưu",
+            "Thông tin nhân viên đã được cập nhật."
+        )
+
+    def cancel_edit(self):
+        if self._editing_employee_id is None:
+            return
+        self._leave_edit_mode()
+        self._update_employee_details()
+
+    def _leave_edit_mode(self):
+        self._editing_employee_id = None
+        self.edit_form.hide()
+        self.detail_info.show()
+        self.edit_btn.show()
+        self.save_btn.hide()
+        self.cancel_btn.hide()
+        self._set_editor_navigation_enabled(True)
+
+    def _set_editor_navigation_enabled(self, enabled):
+        for widget in (
+            self.search,
+            self.position_filter,
+            self.status_filter,
+            self.clear_btn,
+            self.add_btn,
+            self.table,
+        ):
+            widget.setEnabled(enabled)
+
+    def _refresh_position_filter(self):
+        current_position = self.position_filter.currentText()
+        roles = sorted({
+            skill
+            for employee in self.employees
+            for skill in employee["skills"]
+        }, key=str.casefold)
+        self.position_filter.blockSignals(True)
+        self.position_filter.clear()
+        self.position_filter.addItem("Tất cả vị trí")
+        self.position_filter.addItems(roles)
+        selected_index = self.position_filter.findText(current_position)
+        self.position_filter.setCurrentIndex(max(selected_index, 0))
+        self.position_filter.blockSignals(False)
+
+    @staticmethod
+    def _parse_requests(text, field_name, shifts):
+        if not text.strip() or text.strip().casefold() == "không có":
+            return []
+
+        requests = []
+        for entry in text.split(","):
+            day_text, separator, shift = entry.strip().partition("-")
+            day_text = day_text.strip()
+            if day_text.casefold().startswith("ngày"):
+                day_text = day_text[4:].strip()
+            if not day_text.isascii() or not day_text.isdigit():
+                raise ValueError(
+                    f"{field_name}: dùng định dạng 'Ngày 1' hoặc 'Ngày 1 - Sáng'."
+                )
+            request = {"day": int(day_text)}
+            if separator:
+                shift = shift.strip()
+                if shift not in shifts:
+                    raise ValueError(f"{field_name}: ca '{shift}' không tồn tại.")
+                request["shift"] = shift
+            requests.append(request)
+        return requests
 
     def _populate_employee_table(self):
         self.table.setRowCount(len(self.employees))
@@ -341,6 +915,8 @@ class EmployeePage(QWidget):
             self.table.setCellWidget(row, 4, status_button)
 
     def delete_employee(self):
+        if self._editing_employee_id is not None:
+            return
         row = self.table.currentRow()
         if row < 0 or row >= len(self.employees):
             return
@@ -398,6 +974,7 @@ class EmployeePage(QWidget):
         selected_position = self.position_filter.currentText()
         selected_status = self.status_filter.currentText()
 
+        self._filtered_employee_indices = []
         for row, employee in enumerate(self.employees):
             matches_search = (
                 not search_text
@@ -412,14 +989,91 @@ class EmployeePage(QWidget):
                 selected_status == "Tất cả trạng thái"
                 or employee.get("status", "Đang làm") == selected_status
             )
-            self.table.setRowHidden(
-                row,
-                not (matches_search and matches_position and matches_status)
+            if matches_search and matches_position and matches_status:
+                self._filtered_employee_indices.append(row)
+
+        self._current_page = 0
+        self._display_current_page()
+
+    def _display_current_page(self):
+        page_count = max(
+            1,
+            (len(self._filtered_employee_indices) + self.PAGE_SIZE - 1)
+            // self.PAGE_SIZE
+        )
+        self._current_page = min(max(self._current_page, 0), page_count - 1)
+        start = self._current_page * self.PAGE_SIZE
+        visible_indices = set(
+            self._filtered_employee_indices[start:start + self.PAGE_SIZE]
+        )
+        for row in range(len(self.employees)):
+            self.table.setRowHidden(row, row not in visible_indices)
+
+        if self._filtered_employee_indices:
+            first_visible = start + 1
+            last_visible = min(start + self.PAGE_SIZE, len(self._filtered_employee_indices))
+            self.page_summary_label.setText(
+                f"Hiển thị {first_visible}-{last_visible} / "
+                f"{len(self._filtered_employee_indices)} nhân viên"
             )
-        if self.table.currentRow() >= 0 and self.table.isRowHidden(self.table.currentRow()):
+        else:
+            self.page_summary_label.setText("Hiển thị 0 / 0 nhân viên")
+
+        self.previous_page_button.setEnabled(self._current_page > 0)
+        self.next_page_button.setEnabled(self._current_page < page_count - 1)
+        while self.page_buttons_layout.count():
+            item = self.page_buttons_layout.takeAt(0)
+            button = item.widget()
+            if button is not None:
+                button.deleteLater()
+
+        button_count = min(page_count, 5)
+        first_page = min(
+            max(self._current_page - 2, 0),
+            page_count - button_count
+        )
+        for page_index in range(first_page, first_page + button_count):
+            page_button = QPushButton(str(page_index + 1))
+            page_button.setStyleSheet(
+                """
+                    QPushButton {
+                        background:#2E7DDB;
+                        color:white;
+                        border:none;
+                        border-radius:6px;
+                        font-weight:bold;
+                        min-width:34px;
+                        min-height:32px;
+                        padding:2px 8px;
+                    }
+                    QPushButton:hover { background:#2367BC; }
+                """
+                if page_index == self._current_page
+                else self._pagination_button_style
+            )
+            page_button.setEnabled(page_count > 1)
+            page_button.clicked.connect(
+                lambda checked=False, selected_page=page_index: self._go_to_page(
+                    selected_page
+                )
+            )
+            self.page_buttons_layout.addWidget(page_button)
+
+        current_row = self.table.currentRow()
+        if current_row >= 0 and current_row not in visible_indices:
             self.table.clearSelection()
             self.table.setCurrentCell(-1, -1)
         self._update_employee_details()
+
+    def _go_to_page(self, page_index):
+        self._current_page = page_index
+        self._display_current_page()
+
+    def _previous_page(self):
+        self._go_to_page(self._current_page - 1)
+
+    def _next_page(self):
+        self._go_to_page(self._current_page + 1)
 
     def clear_filters(self):
         self.search.clear()
@@ -429,6 +1083,8 @@ class EmployeePage(QWidget):
         self.table.setCurrentCell(-1, -1)
 
     def _update_employee_details(self):
+        if self._editing_employee_id is not None:
+            return
         row = self.table.currentRow()
         if row < 0 or self.table.isRowHidden(row):
             self.detail_name.setText("Chưa chọn nhân viên")

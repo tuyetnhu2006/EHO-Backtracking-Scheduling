@@ -11,7 +11,7 @@
       "skills": [
         "Phục vụ"
       ],
-      "targetHours": 30,
+      "targetHours": 31,
       "targetNights": 2,
       "unavailable": [
         {
@@ -507,6 +507,19 @@
       ],
       "targetHours": 24,
       "targetNights": 1,
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "NV28",
+      "name": "Đình Bắc",
+      "sdt": "0986787878",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 0,
+      "targetNights": 0,
       "unavailable": [],
       "wishes": []
     }
