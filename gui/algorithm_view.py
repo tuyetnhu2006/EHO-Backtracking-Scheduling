@@ -14,7 +14,7 @@ from multiprocessing import get_context
 import os
 import secrets
 import sys
-from threading import Event, Thread, Lock
+from threading import Event, Thread, Lock, get_ident
 from time import monotonic, sleep
 import traceback
 from urllib.parse import parse_qs, urlsplit
@@ -33,7 +33,7 @@ TEMPLATE = ROOT / "Mau_phan_ca.xlsx"
 EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 SAMPLES = {p.name: p for p in (ROOT / "datasets").glob("*.json")
-           if p.stem in ("small", "medium", "large")}
+           if p.stem in ("small", "medium", "large", "ca_quan")}
 PARAMS = {
     "max_states": ("Giới hạn trạng thái", 100000, 1, 1000000),
     "rounds": ("Số vòng lặp", 50, 1, 1000),
@@ -45,6 +45,12 @@ PARAMS = {
 }
 BT = "Backtracking"
 EHO = "EHO"
+PRIORITIES = {
+    "none": "Không ưu tiên",
+    "specialists": "Ít kỹ năng trước",
+    "versatile": "Nhiều kỹ năng trước",
+    "hours": "Giờ mục tiêu cao",
+}
 
 
 def settings(fields, algo):
@@ -62,17 +68,62 @@ def settings(fields, algo):
     if algo == BT:
         if fields.get("first", "yes") not in ("yes", "no"):
             raise ValueError("Hãy chọn điều kiện dừng.")
+        priority = fields.get("priority", "none")
+        if priority not in PRIORITIES:
+            raise ValueError("Ưu tiên nhân viên không hợp lệ.")
+        options["priority"] = priority
         options["stop_on_first"] = fields.get("first", "yes") == "yes"
     elif options["population"] < 2 * options["clans"]:
         raise ValueError("Mỗi đàn cần ít nhất 2 cá thể. Hãy tăng quần thể hoặc giảm số đàn.")
     return options
 
 
-def search(data, options, pipe):
+def ordered_search(data, priority="none", **options):
+    """Change candidate order only. Restore the original employee rows for export."""
+    employees = data["employees"]
+    indices = list(range(len(employees)))
+    if priority == "hours":
+        indices.sort(key=lambda i: employees[i]["targetHours"], reverse=True)
+    elif priority in ("specialists", "versatile"):
+        indices.sort(key=lambda i: len(employees[i]["skills"]), reverse=priority == "versatile")
+    elif priority != "none":
+        raise ValueError("Ưu tiên nhân viên không hợp lệ.")
+    ordered = dict(data, employees=[employees[i] for i in indices])
+    result = backtracking.run(ordered, **options)
+    cells = list(result["cells"])
+    for row, original in enumerate(indices):
+        cells[7*original:7*original+7] = result["cells"][7*row:7*row+7]
+    result["cells"] = tuple(cells)
+    return result
+
+
+def sample_states(thread_id, counter, done):
+    # The team's solver exposes statistics only on return. Read its counter in
+    # this isolated worker, without tracing every call or changing the solver.
+    frames = getattr(sys, "_current_frames", None)
+    if frames is None:
+        return
+    while not done.wait(0.1):
+        frame = frames().get(thread_id)
+        while frame and frame.f_code is not backtracking.run.__code__:
+            frame = frame.f_back
+        if frame is not None:
+            stats = frame.f_locals.get("statistics")
+            if stats is not None:
+                counter.value = stats["states"]
+        del frame
+
+
+def search(data, options, pipe, counter):
     # Backtracking has no cancellation callback. Isolate it so Stop affects only this run.
     with pipe:
         try:
-            result = backtracking.run(data, **options)
+            done = Event()
+            Thread(target=sample_states, args=(get_ident(), counter, done), daemon=True).start()
+            try:
+                result = ordered_search(data, **options)
+            finally:
+                done.set()
             pipe.send(dict(cells=result["cells"], valid=result["is_valid"],
                            fitness=result["fitness"], seconds=result["runtime"],
                            limit=result["stopped"], **result["statistics"]))
@@ -82,15 +133,17 @@ def search(data, options, pipe):
             pipe.send(str(exc))
 
 
-def run_search(data, options, stop):
+def run_search(data, options, stop, report):
     ctx = get_context("spawn")
+    counter = ctx.RawValue("i", 0)
     reader, writer = ctx.Pipe(duplex=False)
     with reader, writer:
-        process = ctx.Process(target=search, args=(data, options, writer), daemon=True)
+        process = ctx.Process(target=search, args=(data, options, writer, counter), daemon=True)
         process.start()
         writer.close()
         try:
             while not reader.poll(0.05):
+                report(counter.value)
                 if stop.is_set():
                     return None
             result = reader.recv()
@@ -103,8 +156,72 @@ def run_search(data, options, stop):
             process.join()
 
 
+SHIFT_TIMES = {"Sáng": "07:00–15:00", "Chiều": "15:00–22:00"}
+
+
+def working_data(source, times):
+    """Adapt a copy for the planner. Keep the original datasets for experiments."""
+    data = deepcopy(source)
+    names = {name.casefold(): name for name in times}
+    aliases = {}
+    for shift in data["shifts"]:
+        key = shift["name"].strip().casefold().removeprefix("ca ")
+        if key == "tối":
+            continue
+        if key not in names:
+            raise ValueError("Tên ca phải khớp với Quản lý ca làm.")
+        aliases[shift["name"]] = names[key]
+    data["shifts"] = []
+    for name, span in times.items():
+        start, end = (int(t.split(":")[0]) for t in span.split("–"))
+        data["shifts"].append(dict(name=name, startHour=start, hours=end-start, night=False))
+    data["demands"] = [dict(job, shift=aliases[job["shift"]]) for job in data["demands"]
+                       if job["shift"] in aliases]
+    if not data["demands"]:
+        raise ValueError("Cần có nhu cầu ca sáng hoặc ca chiều.")
+    for person in data["employees"]:
+        person["targetNights"] = 0
+        for field in ("wishes", "unavailable"):
+            person[field] = [dict(item, shift=aliases[item["shift"]]) if item.get("shift") else item
+                             for item in person[field] if not item.get("shift") or item["shift"] in aliases]
+    check(data)
+    return data
+
+
+def make_draft(data, result, published, employees, shifts, capacity, weekly_limit):
+    start = date.fromisoformat(data["startDate"])
+    if start.weekday() != 0:
+        raise ValueError("Bản nháp phải bắt đầu từ thứ Hai.")
+    if str(start) in published:
+        raise ValueError("Tuần này đã công bố. Không thể nhập bản nháp.")
+    if not result["valid"] or not check_constraints(data, result["cells"]):
+        raise ValueError("Lịch chưa hợp lệ.")
+    if {s["name"]: shift_time(s) for s in data["shifts"]} != shifts:
+        raise ValueError("Các ca không khớp với Quản lý ca làm.")
+    week = {str(start + timedelta(days=d)): {name: [] for name in shifts} for d in range(7)}
+    roles = dict(employees)
+    seen = set()
+    for i, person in enumerate(data["employees"]):
+        name = person["name"]
+        cells = result["cells"][i*7:i*7+7]
+        if sum(j >= 0 for j in cells) > weekly_limit:
+            raise ValueError(f"{name} vượt quá {weekly_limit} ca trong tuần.")
+        for day, index in zip(week.values(), cells):
+            if index < 0:
+                continue
+            job = data["demands"][index]
+            if name in seen or roles.get(name) != job["role"]:
+                raise ValueError(f"Kiểm tra tên và vị trí của {name} trong Lịch & kết quả.")
+            day[job["shift"]].append(name)
+        seen.add(name)
+    if any(len(group) != capacity for day in week.values() for group in day.values()):
+        raise ValueError(f"Lịch & kết quả cần đúng {capacity} người mỗi ca.")
+    return week
+
+
 class Session:
-    def __init__(self, *, embedded=False):
+    def __init__(self, *, embedded=False, times=SHIFT_TIMES):
+        self.times = times
         self.embedded = embedded
         self.last = monotonic()
         self.lock = Lock()
@@ -126,12 +243,28 @@ class Session:
 
     def replace(self, data, name):
         if data is not None:
-            check(data)
+            data = working_data(data, self.times)
         self.stop.clear()
+        self.current = None
+        self.elapsed = self.completed = self.progress = 0
         self.data, self.name = data, name
         self.results = {}
         self.notice = ""
         self.version = secrets.token_hex(12)
+
+    def sync_staff(self):
+        try:
+            staff = parse_data((ROOT / "datasets/medium.json").read_bytes())
+        except OSError as exc:
+            raise ValueError("Không đọc được dữ liệu nhân viên đã lưu.") from exc
+        if self.data is None:
+            self.replace(staff, "medium.json")
+            return
+        if any(staff.get(k) != self.data.get(k) for k in ("department", "startDate", "minRestHours")):
+            raise ValueError("Danh sách đã lưu khác chi nhánh, tuần hoặc thời gian nghỉ. Hãy chọn medium.json.")
+        staff = working_data(staff, self.times)
+        if staff["employees"] != self.data["employees"]:
+            self.replace(dict(self.data, employees=staff["employees"]), "Đã cập nhật nhân viên")
 
     def schedule(self, fields):
         if self.data is None:
@@ -151,29 +284,37 @@ class Session:
         self.notice = ""
         self.running = True
         self.stop.clear()
-        self.current, self.progress, self.started = queue[0], 0, monotonic()
+        self.current, self.completed, self.progress = queue[0], 0, 0
+        self.started = monotonic()
         self.version = secrets.token_hex(12)
         Thread(target=self._work, args=(options,), daemon=True).start()
 
     def report(self, value):
         with self.lock:
+            self.completed += 1
             self.progress = value
+
+    def report_states(self, states):
+        with self.lock:
+            self.completed = states
+            self.progress = 100 * states / self.options[BT]["max_states"]
 
     def _work(self, options):
         notice = ""
         try:
             for algo, args in options.items():
                 with self.lock:
-                    self.current, self.progress, self.started = algo, 0, monotonic()
+                    self.current, self.completed, self.progress = algo, 0, 0
                 if self.stop.is_set():
                     break
                 if algo == BT:
-                    result = run_search(self.data, args, self.stop)
+                    result = run_search(self.data, args, self.stop, self.report_states)
                 else:
+                    phase_start = monotonic()
                     run = eho.run(self.data, self.report, self.stop.is_set,
                                   evaluate=evaluate, check_constraints=check_constraints, **args)
                     result = dict(cells=run.best.cells, valid=run.best.valid, fitness=run.best.fitness,
-                                  seconds=monotonic()-self.started, evaluations=run.evaluations,
+                                  seconds=monotonic()-phase_start, evaluations=run.evaluations,
                                   rounds=len(run.history)-1)
                 with self.lock:
                     if self.stop.is_set():
@@ -181,6 +322,8 @@ class Session:
                     if self.logging:
                         result["log"] = ({"fitness_by_round": run.history} if algo == EHO else
                                          {k: result[k] for k in ("states", "backtracks", "pruned", "assignments_tried")})
+                    self.completed = result["states" if algo == BT else "rounds"]
+                    self.progress = 100
                     self.results[algo] = dict(result, parameters=args)
         except ValueError as exc:
             notice = str(exc)
@@ -189,6 +332,7 @@ class Session:
             notice = "Không thể hoàn tất lần chạy. Hãy kiểm tra dữ liệu và tham số."
         finally:
             with self.lock:
+                self.elapsed = monotonic() - self.started
                 self.notice = "Xếp ca đã dừng" if self.stop.is_set() else notice
                 self.running = False
 
@@ -321,7 +465,7 @@ def files(state, version):
     data = state.data
     disabled = "" if data else "disabled"
     choices = "".join(f'<option {"selected" if n == state.name else ""}>{n}</option>'
-                      for n in ("medium.json", "small.json", "large.json") if n in SAMPLES)
+                      for n in ("medium.json", "ca_quan.json", "small.json", "large.json") if n in SAMPLES)
     info = ""
     if data:
         count = sum(sum(job["counts"]) for job in data["demands"])
@@ -336,6 +480,7 @@ def files(state, version):
     <div id="upload" popover><h3>Chọn dữ liệu đầu vào</h3>
     <form action="/sample" method="post">{version}<label>Dữ liệu mẫu<select name="sample">{choices}</select></label>
     <button>Dùng mẫu</button></form>
+    <a href="/staff">Cập nhật từ Quản lý nhân viên</a>
     <form action="/import" method="post" enctype="multipart/form-data">{version}
     <label>Phần cần nhập<select name="section"><option value="all">Toàn bộ dữ liệu</option>
     <option value="staff" {disabled}>Nhân viên và đăng ký</option>
@@ -360,6 +505,9 @@ def controls(state, version, values):
 
     no = "selected" if values.get("first", "yes" if state.options[BT]["stop_on_first"] else "no") == "no" else ""
     disabled = "disabled" if not state.data or state.running else ""
+    priority = values.get("priority", state.options[BT]["priority"])
+    choices = "".join(f'<option value="{k}" {"selected" if priority == k else ""}>{label}</option>'
+                      for k, label in PRIORITIES.items())
     actions = f"""<button class="primary" {disabled}>{icon("run")}Chạy thuật toán</button>
         <button name="compare" {disabled}>{icon("compare")}So sánh EHO và Backtracking</button>
         <label class="log"><input type="checkbox" name="log" {"checked" if state.logging else ""}>
@@ -376,7 +524,8 @@ def controls(state, version, values):
     <div class="fields bt">{field("max_states")}
     <label>Dừng khi tìm thấy nghiệm đầu tiên<select name="first"><option value="yes">Có</option>
     <option value="no" {no}>Không</option></select></label>
-    <label>Thứ tự tìm kiếm<select disabled><option>Ít ứng viên trước</option></select></label></div>
+    <label>Ưu tiên nhân viên<select name="priority">{choices}</select></label>
+    <small>Thứ tự tìm kiếm: xét ca có ít ứng viên trước.</small></div>
     <label class="switch eho" for="EHO">EHO</label>
     <div class="fields eho">{field("rounds")}{field("population")}{field("clans")}</div>
     <details class="advanced"><summary>Tùy chọn nâng cao</summary>
@@ -398,27 +547,31 @@ def roster(data, result):
 
 
 def progress(state):
-    running = state.running
-    latest = next(reversed(state.results.values()), {})
-    waiting = not latest and not running and not state.notice
-    title = "Đang chạy..." if running else ("Đã dừng" if state.stop.is_set() else
-            "Lỗi" if state.notice else "Chưa chạy" if waiting else "Hoàn tất")
-    elapsed = monotonic() - state.started if running else sum(r["seconds"] for r in state.results.values())
-    percent = state.progress if running else (100 if latest and not state.notice else 0)
-    uncertain = running and state.current == BT
-    amount = "" if uncertain else f'value="{percent}"'
-    metric = "Trạng thái đã duyệt"
-    detail = ""
-    if running:
-        detail = state.current
-        metric = "Thuật toán"
-    elif BT in state.results:
-        bt = state.results[BT]
-        detail = f'{bt["states"]:,} / {bt["parameters"]["max_states"]:,}'
-    elif latest:
-        metric, detail = "Số vòng", str(latest["rounds"])
+    if state.running:
+        title = f"Đang chạy {state.current}"
+    elif state.stop.is_set():
+        title = "Đã dừng"
+    elif state.notice:
+        title = "Lỗi"
+    else:
+        title = "Hoàn tất" if state.results else "Chưa chạy"
+    elapsed = monotonic() - state.started if state.running else state.elapsed
+    percent = state.progress
+    display = f"{percent:.2f}".rstrip("0").rstrip(".")
+    if 0 < percent < 0.01:
+        display = "&lt;0,01"
+    elif percent < 100 and display == "100":
+        display = "&gt;99,99"
+    else:
+        display = display.replace(".", ",")
+    metric, detail = "Trạng thái đã duyệt", "0"
+    if state.current == EHO:
+        metric = "Số vòng đã chạy"
+        detail = f'{state.completed:,} / {state.options[EHO]["rounds"]:,}'
+    elif state.current == BT:
+        detail = f'{state.completed:,} / {state.options[BT]["max_states"]:,}'
     return f"""<div class="sample"><div>Trạng thái <b>{title}</b></div>
-    <div>Tiến độ <span>{"" if uncertain else str(percent)+"%"}<progress aria-label="Tiến độ" max="100" {amount}></progress></span></div>
+    <div>Tiến độ <span>{display}%<progress aria-label="Tiến độ" max="100" value="{percent}"></progress></span></div>
     <div>Thời gian đã chạy <span>{int(elapsed)//3600:02}:{int(elapsed)//60%60:02}:{int(elapsed)%60:02}</span></div>
     <div>{metric} <span>{detail}</span></div></div>"""
 
@@ -441,6 +594,9 @@ def results(state, version):
         detail = f'{r["backtracks"]:,} lần quay lui' if name == BT else f'{r["rounds"]} vòng · {r["evaluations"]:,} lần đánh giá'
         schedules += f"""<details class="schedule"><summary>Xem lịch {name} · {detail}</summary>
         <div class="scroll"><table><thead><tr><th>Nhân viên</th>{heads}</tr></thead><tbody>{body}</tbody></table></div></details>"""
+        if state.embedded and not state.running and r["valid"]:
+            schedules += f"""<form method="post" action="/draft">{version}
+            <button name="algorithm" value="{name}">Nhập bản nháp {name} vào Lịch &amp; kết quả</button></form>"""
         exports += f'<a href="/result/{name}">{name} · JSON</a>'
     if state.results and not state.running:
         if not state.notice:
@@ -466,7 +622,13 @@ def page(state, path="/", error="", values=None, invalid=None):
     version = f'<input type="hidden" name="version" value="{state.version}">'
     message = error or state.notice
     alert = f'<p class="error" id="error" role="alert">{escape(message)}</p>' if message else ""
-    if path in ("/preview", "/edit") and data and not state.running:
+    if path == "/staff" and not state.running:
+        content = f"""<section><h2>Nhân viên và đăng ký</h2>
+        <p>Dùng danh sách đã lưu trong Quản lý nhân viên. Nếu danh sách thay đổi, kết quả cũ sẽ được xóa.
+        Nhu cầu từng ca vẫn được giữ lại.</p>
+        <form class="bar" method="post" action="/staff">{version}
+        <button class="primary">Cập nhật nhân viên</button><a href="/">Quay lại</a></form></section>"""
+    elif path in ("/preview", "/edit") and data and not state.running:
         days = [date.fromisoformat(data["startDate"]) + timedelta(days=i) for i in range(7)]
         content = f"""<section><div class="bar"><a href="/">← Quay lại</a><b>{escape(state.name)}</b>
         <a href="/download">Lưu dữ liệu JSON</a><button popovertarget="reset">Xóa dữ liệu</button></div>
@@ -566,7 +728,7 @@ class Web(BaseHTTPRequestHandler):
                     del sessions[key]
             if token not in sessions:
                 token = self.new_cookie = secrets.token_urlsafe(24)
-                sessions[token] = Session(embedded=self.server.embedded)
+                sessions[token] = Session(embedded=self.server.embedded, times=self.server.times)
             sessions[token].last = now
             return sessions[token]
 
@@ -583,7 +745,7 @@ class Web(BaseHTTPRequestHandler):
         if path == "/template" and self.command == "GET":
             return self.reply(TEMPLATE.read_bytes(), EXCEL)
         state = self.session()
-        if self.command == "GET" and path in ("/", "/edit", "/preview"):
+        if self.command == "GET" and path in ("/", "/edit", "/preview", "/staff"):
             with state.lock:
                 html = page(state, path)
                 version = state.version
@@ -603,7 +765,7 @@ class Web(BaseHTTPRequestHandler):
                 if path == "/download":
                     return self.reply(encode_data(state.data), "application/json")
                 return self.send_error(404)
-            if path not in ("/run", "/stop", "/save", "/import", "/clear", "/sample", "/desktop"):
+            if path not in ("/run", "/stop", "/save", "/import", "/clear", "/sample", "/desktop", "/staff", "/draft"):
                 return self.send_error(404)
             if not self.headers.get("Content-Length", "").isdigit():
                 return self.send_error(411)
@@ -617,6 +779,12 @@ class Web(BaseHTTPRequestHandler):
                           else form_values(body.decode("utf-8", errors="replace")))
                 if fields.get("version") != state.version:
                     return self.reply(page(state, error="Dữ liệu đã thay đổi. Kiểm tra lại tuần làm việc."), code=409)
+                if path == "/draft":
+                    name = fields.get("algorithm")
+                    if not state.embedded or state.running or name not in state.results:
+                        return self.send_error(409)
+                    self.server.request_draft(state, name, state.version)
+                    return self.reply("", code=204)
                 if path == "/desktop":
                     key = fields.get("screen")
                     if state.embedded or not DESKTOP or key not in PAGES or key == "run":
@@ -628,20 +796,23 @@ class Web(BaseHTTPRequestHandler):
                         cwd=ROOT,
                     )
                     return self.reply("", code=204)
-                if state.data is None and path != "/sample" and (path != "/import" or fields.get("section") != "all"):
+                if state.data is None and path not in ("/sample", "/staff") and (path != "/import" or fields.get("section") != "all"):
                     raise ValueError("Vui lòng nhập toàn bộ dữ liệu trước.")
                 if path == "/stop":
                     if state.running:
                         state.stop.set()
                 elif not state.running:
-                    if path == "/sample":
+                    if path == "/staff":
+                        state.sync_staff()
+                    elif path == "/sample":
                         sample = SAMPLES.get(fields.get("sample"))
                         if not sample or not sample.exists():
                             raise ValueError("Không tìm thấy tệp mẫu.")
                         state.replace(parse_data(sample.read_bytes()), sample.name)
                     elif path == "/import":
                         section = fields.get("section")
-                        data = parse_data(fields["file"], section=section, current=state.data)
+                        data = parse_data(fields["file"], section=section, current=state.data,
+                                          excluded_shifts=("tối", "ca tối"))
                         state.replace(data, fields["filename"] if section == "all" else "Dữ liệu đã ghép")
                     elif path == "/clear":
                         state.clear()
@@ -672,6 +843,7 @@ class LocalServer(ThreadingHTTPServer):
     # On Windows, SO_REUSEADDR can direct requests to an older copy of the app.
     allow_reuse_address = False
     embedded = False
+    times = SHIFT_TIMES
 
 
 if __name__ == "__main__":
