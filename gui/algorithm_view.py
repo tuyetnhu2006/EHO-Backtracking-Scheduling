@@ -1,6 +1,6 @@
 """Local, server-rendered shift planner. Run with python gui/algorithm_view.py."""
 from copy import deepcopy
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from email.parser import BytesParser
 from email.policy import default
 from html import escape
@@ -266,6 +266,27 @@ class Session:
         if staff["employees"] != self.data["employees"]:
             self.replace(dict(self.data, employees=staff["employees"]), "Đã cập nhật nhân viên")
 
+    def change_week(self, value):
+        if self.running or not self.data:
+            raise ValueError("Chưa thể đổi tuần xếp ca.")
+        if value == self.data["startDate"]:
+            return
+        try:
+            monday = date.fromisoformat(value)
+            if monday.weekday() or not 1900 <= monday.year <= 9998:
+                raise ValueError
+        except (TypeError, ValueError):
+            raise ValueError("Hãy chọn tuần bắt đầu từ thứ Hai.") from None
+        data = deepcopy(self.data)
+        delta = monday - date.fromisoformat(data["startDate"])
+        data["startDate"] = monday.isoformat()
+        # Day indexes are relative to the week. Keep the same rest interval at its boundary.
+        for person in data["employees"]:
+            if person.get("previousEnd"):
+                end = datetime.fromisoformat(person["previousEnd"])
+                person["previousEnd"] = (end + delta).isoformat()
+        self.replace(data, self.name)
+
     def schedule(self, fields):
         if self.data is None:
             raise ValueError("Hãy chọn dữ liệu trước khi chạy.")
@@ -277,6 +298,8 @@ class Session:
         for name in queue:
             self.selected = name
             options[name] = settings(fields, name)
+        if "week" in fields:
+            self.change_week(fields["week"])
         self.selected = algo
         self.options.update(options)
         self.logging = "log" in fields
@@ -461,6 +484,34 @@ def sidebar(version):
     <footer>{icon("cup")}<em>“Cùng tối ưu lịch làm,<br>hiệu quả cho mọi ca!”</em></footer></aside>"""
 
 
+def week_label(start):
+    return f"{start:%d/%m/%Y} – {start + timedelta(days=6):%d/%m/%Y}"
+
+
+def week_picker(data):
+    if not data:
+        return ""
+    start = date.fromisoformat(data["startDate"])
+    monday = start - timedelta(days=start.weekday())
+    try:
+        saved = json.loads((ROOT / "datasets/schedules.json").read_text(encoding="utf-8-sig"))
+        published = set(saved["published_weeks"])
+    except (OSError, ValueError, KeyError, TypeError):
+        published = set()
+    weeks = {monday + timedelta(weeks=n) for n in range(-12, 53)}
+    weeks.add(start)
+    options = []
+    for day in sorted(weeks):
+        if 1900 <= day.year <= 9998:
+            label = week_label(day)
+            if str(day) in published:
+                label += " · Đã công bố"
+            options.append(f'<option value="{day}" {"selected" if day == start else ""}>{label}</option>')
+    return f"""<div class="week-picker"><label for="week">Tuần xếp ca</label>
+    <select id="week" name="week" form="config">{"".join(options)}</select>
+    <button form="config" formaction="/week">Áp dụng</button></div>"""
+
+
 def files(state, version):
     data = state.data
     disabled = "" if data else "disabled"
@@ -472,7 +523,7 @@ def files(state, version):
         info = f'{len(data["employees"])} nhân viên • 7 ngày • {count} lượt làm'
     status = f'<i>{icon("tick")}</i><div><b>Dữ liệu hợp lệ</b><small>Sẵn sàng chạy thuật toán</small></div>' if data else ""
     preview = f'<a class="btn" href="/preview">{icon("eye")}Xem trước dữ liệu</a>' if data else ""
-    return f"""<section id="input" {"inert" if state.running else ""}><h2><i>1</i>Chọn dữ liệu đầu vào</h2>
+    return f"""<section id="input" {"inert" if state.running else ""}><div class="input-head"><h2><i>1</i>Chọn dữ liệu đầu vào</h2>{week_picker(data)}</div>
     <div class="data-row"><div class="source">{icon("data")}<div>Dataset hiện tại
     <strong>{escape(state.name or "Chưa chọn tệp")}</strong><small>{info}</small></div>
     <button popovertarget="upload">{icon("folder")}{"Chọn file khác" if data else "Chọn tệp"}</button></div>
@@ -608,7 +659,8 @@ def results(state, version):
             {icon("tick") if valid else ""}<b>{"Chạy thành công!" if valid else "Cần kiểm tra"}</b></div>
             <p>{reason}</p>"""
         status += f'<button popovertarget="export">{icon("export")}Xuất kết quả ⌄</button><div id="export" popover>{exports}</div>'
-    return f"""<section id="results"><h2><i>5</i>Kết quả thực thi</h2><div class="panels">
+    period = " · " + week_label(date.fromisoformat(state.data["startDate"])) if state.results or state.running else ""
+    return f"""<section id="results"><h2><i>5</i>Kết quả thực thi{period}</h2><div class="panels">
     <div><h3>{icon("trophy")}Kết quả so sánh</h3><div class="scroll"><table>
     <thead><tr><th>Chỉ số</th><th>Backtracking</th><th>EHO</th></tr></thead>
     <tbody>{stats}</tbody></table></div></div><div class="status">{status}</div>
@@ -765,7 +817,7 @@ class Web(BaseHTTPRequestHandler):
                 if path == "/download":
                     return self.reply(encode_data(state.data), "application/json")
                 return self.send_error(404)
-            if path not in ("/run", "/stop", "/save", "/import", "/clear", "/sample", "/desktop", "/staff", "/draft"):
+            if path not in ("/run", "/stop", "/save", "/import", "/clear", "/sample", "/desktop", "/staff", "/draft", "/week"):
                 return self.send_error(404)
             if not self.headers.get("Content-Length", "").isdigit():
                 return self.send_error(411)
@@ -802,7 +854,13 @@ class Web(BaseHTTPRequestHandler):
                     if state.running:
                         state.stop.set()
                 elif not state.running:
-                    if path == "/staff":
+                    if path == "/week":
+                        state.change_week(fields.get("week"))
+                        if fields.get("algorithm") in (BT, EHO):
+                            state.selected = fields["algorithm"]
+                        state.logging = "log" in fields
+                        return self.reply(page(state, values=fields))
+                    elif path == "/staff":
                         state.sync_staff()
                     elif path == "/sample":
                         sample = SAMPLES.get(fields.get("sample"))

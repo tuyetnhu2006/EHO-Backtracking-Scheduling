@@ -250,11 +250,31 @@ a:hover {
 #input {
   padding-bottom: 17px;
 }
+.input-head,.week-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.week-picker {
+  font-size: 15px;
+  font-weight: 600;
+}
+.week-picker select {
+  min-height: 40px;
+  font-weight: 400;
+  cursor: pointer;
+}
+.week-picker button {
+  min-height: 40px;
+  padding-inline: 14px;
+}
 #input h2 {
   margin-bottom: 2px;
 }
 .data-row {
-  margin: -23px 4px 0 23px;
+  margin: 0 4px 0 23px;
   min-height: 100px;
 }
 .source,.valid {
