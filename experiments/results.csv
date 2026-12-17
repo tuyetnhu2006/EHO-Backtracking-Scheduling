@@ -1,0 +1,7 @@
+dataset,algorithm,trials,mean_runtime_seconds,best_fitness,mean_fitness,valid_schedule_rate,mean_fitness_evaluations,mean_search_states
+small,Backtracking,3,0.002304,251.000000,251.000000,1.0000,1.00,22.00
+small,EHO,3,0.129853,117.000000,117.000000,1.0000,113.00,
+medium,Backtracking,3,0.017742,988.000000,988.000000,1.0000,1.00,113.00
+medium,EHO,3,0.970459,436.000000,465.000000,1.0000,205.00,
+large,Backtracking,3,0.053849,3511.000000,3511.000000,1.0000,1.00,225.00
+large,EHO,3,1.926826,2015.000000,2021.333333,1.0000,215.33,
