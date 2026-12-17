@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QPushButton
                              QStackedWidget, QVBoxLayout, QWidget)
 
 from main import MainWindow
+from gui.algorithm_view import add_algorithm_button
 
 
 class WindowBar(QWidget):
@@ -96,6 +97,7 @@ def run(server, url):
         else:
             download.cancel()
 
+    add_algorithm_button(team, lambda: stack.setCurrentWidget(web))
     nav.select.connect(show_screen)
     server.open_screen = nav.select.emit
     layout.addWidget(WindowBar(host, back))

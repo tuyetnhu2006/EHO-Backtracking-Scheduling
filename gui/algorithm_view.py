@@ -288,6 +288,20 @@ PAGES = {"home": (0, "Tổng quan"), "users": (1, "Quản lý nhân viên"),
 DESKTOP = ((ROOT / "main.py").exists() and find_spec("PyQt6") and find_spec("qtawesome"))
 
 
+def add_algorithm_button(window, on_return):
+    """Keep the team's five page indices intact and reuse the existing planner."""
+    from PyQt6.QtWidgets import QPushButton
+    import qtawesome as qta
+
+    menu = window.sidebar.layout()
+    button = QPushButton(" Thiết lập && Chạy\n thuật toán")
+    button.setIcon(qta.icon("fa5s.play", color="white"))
+    button.setMinimumHeight(window.btn_shift.minimumHeight())
+    button.clicked.connect(on_return)
+    menu.insertWidget(menu.indexOf(window.btn_schedule), button)
+    window.btn_algorithm = button
+
+
 def sidebar(version):
     links = []
     for key, (index, title) in PAGES.items():
@@ -297,7 +311,8 @@ def sidebar(version):
             disabled = '' if DESKTOP else 'disabled title="Cần PyQt6 và qtawesome"'
             links.append(f'<button name="screen" value="{key}" {disabled}>{icon(key)}{title}</button>')
     return f"""<aside><div class="brand">☕ <b>Hệ thống xếp lịch<br>quán cà phê</b></div>
-    <form method="post" action="/desktop">{version}{"".join(links)}</form>
+    <iframe name="navigation" title="Điều hướng" hidden></iframe>
+    <form method="post" action="/desktop" target="navigation">{version}{"".join(links)}</form>
     <footer>{icon("cup")}<em>“Cùng tối ưu lịch làm,<br>hiệu quả cho mọi ca!”</em></footer></aside>"""
 
 
@@ -509,7 +524,7 @@ class Web(BaseHTTPRequestHandler):
             self.send_header("Connection", "close")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'self'; "
-                         "img-src data:; form-action 'self'; frame-ancestors 'none'")
+                         "img-src data:; frame-src 'self'; form-action 'self'; frame-ancestors 'none'")
         if redirect:
             self.send_header("Location", redirect)
         if kind == "application/json":
@@ -665,6 +680,7 @@ if __name__ == "__main__":
         app = QApplication([])
         app.setFont(QFont("Segoe UI", 10))
         window = MainWindow()
+        add_algorithm_button(window, window.close)
         window.stack.setCurrentIndex(PAGES[sys.argv[2]][0])
         window.show()
         sys.exit(app.exec())
