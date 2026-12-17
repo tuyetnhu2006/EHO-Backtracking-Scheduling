@@ -18,7 +18,7 @@ from core.data_manager import read_data
 from core.evaluation import check_constraints, evaluate
 
 
-DATASET_NAMES = ("small", "medium", "large")
+DATASET_NAMES = ("small", "medium", "large", "difficult")
 DEFAULT_RESULTS_PATH = ROOT / "experiments" / "results.csv"
 CSV_FIELDS = (
     "dataset",
@@ -30,15 +30,28 @@ CSV_FIELDS = (
     "valid_schedule_rate",
     "mean_fitness_evaluations",
     "mean_search_states",
+    "max_states",
+    "eho_rounds",
+    "eho_population",
+    "eho_clans",
+    "seed",
 )
 
 
 def load_datasets(dataset_dir=ROOT / "datasets"):
-    """Load and validate every dataset used by the benchmark."""
+    """Load the four datasets, logging missing or invalid files."""
     datasets = {}
     for name in DATASET_NAMES:
         path = Path(dataset_dir) / f"{name}.json"
-        datasets[name] = read_data(path)
+        if not path.is_file():
+            print(f"[ERROR] Không tìm thấy dataset: {path}", flush=True)
+            continue
+        try:
+            datasets[name] = read_data(path)
+            print(f"[OK] Đã tải dataset: {name}", flush=True)
+        except Exception as error:
+            print(f"[ERROR] Không đọc được {name}: {error}", flush=True)
+    print(f"Đã tải {len(datasets)}/{len(DATASET_NAMES)} dataset.", flush=True)
     return datasets
 
 
@@ -113,11 +126,11 @@ def _run_eho(data, *, rounds, population, clans, seed):
     }
 
 
-def _summarize(dataset, algorithm, trials):
+def _summarize(dataset, algorithm, trials, parameters=None):
     valid_count = sum(trial["valid"] for trial in trials)
     fitnesses = [trial["fitness"] for trial in trials]
     search_states = [trial["search_states"] for trial in trials]
-    return {
+    row = {
         "dataset": dataset,
         "algorithm": algorithm,
         "trials": len(trials),
@@ -130,6 +143,8 @@ def _summarize(dataset, algorithm, trials):
             f"{mean(search_states):.2f}" if all(s is not None for s in search_states) else ""
         ),
     }
+    row.update(parameters or {})
+    return row
 
 
 def run_benchmarks(
@@ -149,23 +164,53 @@ def run_benchmarks(
         raise ValueError("Seed phải là số nguyên.")
     datasets = load_datasets()
     rows = []
-
-    for dataset_name, data in datasets.items():
+    for dataset_name in DATASET_NAMES:
+        if dataset_name not in datasets:
+            print(f"[SKIP] {dataset_name}: dữ liệu không khả dụng", flush=True)
+            continue
+        data = datasets[dataset_name]
+        print(f"\n========== DATASET: {dataset_name.upper()} ==========", flush=True)
         for algorithm_name in ("Backtracking", "EHO"):
             trial_results = []
             for trial_index in range(trials):
-                if algorithm_name == "Backtracking":
-                    result = _run_backtracking(data, max_states)
-                else:
-                    result = _run_eho(
-                        data,
-                        rounds=eho_rounds,
-                        population=eho_population,
-                        clans=eho_clans,
-                        seed=seed + trial_index,
-                    )
+                print(f"[RUNNING] {dataset_name} | {algorithm_name} | "
+                      f"Trial {trial_index + 1}/{trials}", flush=True)
+                try:
+                    if algorithm_name == "Backtracking":
+                        result = _run_backtracking(data, max_states)
+                    else:
+                        result = _run_eho(
+                            data,
+                            rounds=eho_rounds,
+                            population=eho_population,
+                            clans=eho_clans,
+                            seed=seed + trial_index,
+                        )
+                except Exception as error:
+                    print(f"[ERROR] {dataset_name} | {algorithm_name} | "
+                          f"Trial {trial_index + 1}: {error}", flush=True)
+                    continue
                 trial_results.append(result)
-            rows.append(_summarize(dataset_name, algorithm_name, trial_results))
+                print(f"[SUCCESS] runtime={result['runtime']:.4f}s | "
+                      f"fitness={result['fitness']:.4f} | valid={result['valid']}",
+                      flush=True)
+            if not trial_results:
+                print(f"[FAILED] {dataset_name} | {algorithm_name}: "
+                      "không có trial thành công", flush=True)
+                continue
+            if len(trial_results) != trials:
+                print(f"[WARNING] {dataset_name} | {algorithm_name}: "
+                      f"chỉ có {len(trial_results)}/{trials} trial thành công", flush=True)
+            rows.append(_summarize(
+                dataset_name, algorithm_name, trial_results,
+                {
+                    "max_states": max_states,
+                    "eho_rounds": eho_rounds,
+                    "eho_population": eho_population,
+                    "eho_clans": eho_clans,
+                    "seed": seed,
+                },
+            ))
 
     output = Path(output_path)
     output.parent.mkdir(parents=True, exist_ok=True)

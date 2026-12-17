@@ -55,6 +55,7 @@ class WindowBar(QWidget):
 
 class Navigation(QObject):
     select = pyqtSignal(int)
+    algorithm_complete = pyqtSignal(object)
 
 
 def run(server, url):
@@ -80,6 +81,9 @@ def run(server, url):
         team.stack.setCurrentIndex(index)
         stack.setCurrentWidget(team)
 
+    def sync_algorithm_result(payload):
+        team.apply_algorithm_result(payload)
+
     def back():
         if stack.currentWidget() is team:
             stack.setCurrentWidget(web)
@@ -97,7 +101,9 @@ def run(server, url):
             download.cancel()
 
     nav.select.connect(show_screen)
+    nav.algorithm_complete.connect(sync_algorithm_result)
     server.open_screen = nav.select.emit
+    server.on_algorithm_complete = nav.algorithm_complete.emit
     layout.addWidget(WindowBar(host, back))
     layout.addWidget(stack)
     web.page().profile().downloadRequested.connect(save)

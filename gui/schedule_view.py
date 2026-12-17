@@ -1,6 +1,7 @@
 import json
 from itertools import combinations
 from pathlib import Path
+from time import perf_counter
 
 from PyQt6.QtCore import QDate, QLocale, Qt
 from PyQt6.QtGui import QColor
@@ -205,9 +206,48 @@ class ShiftResultPage(QWidget):
         self.hint_label.setObjectName("Muted")
         self.hint_label.setWordWrap(True)
         results_layout.addWidget(self.hint_label)
+        self.experiment_label = QLabel("Kết quả thuật toán: Chưa chạy. Thông số: Backtracking · 2 nhân viên/ca · tối đa 5 ca/nhân viên/tuần.")
+        self.experiment_label.setObjectName("Muted")
+        self.experiment_label.setWordWrap(True)
+        results_layout.addWidget(self.experiment_label)
         body.addWidget(results, 5)
         layout.addLayout(body, 1)
 
+        self._refresh_view()
+
+    def apply_algorithm_result(self, data, schedules, algorithm, result):
+        self.EMPLOYEES = [(person["name"], person["skills"][0]) for person in data["employees"]]
+        self.SHIFTS = tuple(shift["name"] for shift in data["shifts"])
+        self.algorithm_data = data
+        self.schedules = schedules
+        self.published_weeks = set()
+        self.selected_date = QDate.fromString(data["startDate"], "yyyy-MM-dd")
+        self.calendar.setSelectedDate(self.selected_date)
+        self.shift_picker.blockSignals(True)
+        self.shift_picker.clear()
+        for shift in data["shifts"]:
+            end = (shift["startHour"] + shift["hours"]) % 24
+            self.shift_picker.addItem(f'{shift["name"]} ({shift["startHour"]:02}:00–{end:02}:00)')
+        self.shift_picker.blockSignals(False)
+        self.week_table.setColumnCount(len(self.SHIFTS) + 1)
+        self.week_table.setHorizontalHeaderLabels([
+            "Ngày", *[f'{shift["name"]} · {shift["startHour"]:02}:00' for shift in data["shifts"]]
+        ])
+        self.employee_list.clear()
+        self.employee_checks = []
+        for name, role in self.EMPLOYEES:
+            item = QListWidgetItem()
+            checkbox = QCheckBox(f"{name} — {role}")
+            checkbox.setProperty("employee_name", name)
+            self.employee_checks.append(checkbox)
+            self.employee_list.addItem(item)
+            self.employee_list.setItemWidget(item, checkbox)
+            item.setSizeHint(checkbox.sizeHint())
+        self.experiment_label.setText(
+            f'Kết quả {algorithm}: {"Lịch hợp lệ" if result.get("valid") else "Lịch chưa đủ điều kiện"} · '
+            f'Fitness {result.get("fitness", 0):g} · {result.get("seconds", 0):.4f} giây · '
+            f'{len(self.EMPLOYEES)} nhân viên · {len(self.SHIFTS)} loại ca.'
+        )
         self._refresh_view()
 
     @staticmethod
@@ -237,6 +277,9 @@ class ShiftResultPage(QWidget):
         return {}, set()
 
     def _week_dates(self):
+        if hasattr(self, "algorithm_data"):
+            start = QDate.fromString(self.algorithm_data["startDate"], "yyyy-MM-dd")
+            return [start.addDays(offset) for offset in range(7)]
         monday = self.selected_date.addDays(1 - self.selected_date.dayOfWeek())
         return [monday.addDays(offset) for offset in range(7)]
 
@@ -249,6 +292,15 @@ class ShiftResultPage(QWidget):
 
     def _current_shift(self):
         return self.SHIFTS[self.shift_picker.currentIndex()]
+
+    def _required_staff(self, date, shift):
+        data = getattr(self, "algorithm_data", None)
+        if data is None:
+            return self.STAFF_PER_SHIFT
+        day = (date.toPyDate() - QDate.fromString(data["startDate"], "yyyy-MM-dd").toPyDate()).days
+        if not 0 <= day < 7:
+            return 0
+        return sum(job["counts"][day] for job in data["demands"] if job["shift"] == shift)
 
     def _on_date_changed(self):
         self.selected_date = self.calendar.selectedDate()
@@ -278,8 +330,9 @@ class ShiftResultPage(QWidget):
         if not selected:
             QMessageBox.information(self, "Chưa chọn nhân viên", "Hãy chọn ít nhất một nhân viên để phân công.")
             return
-        if len(set(day[shift]) | set(selected)) > self.STAFF_PER_SHIFT:
-            QMessageBox.warning(self, "Vượt số lượng nhân viên", "Mỗi ca chỉ được phân công tối đa 2 nhân viên.")
+        required = self._required_staff(self.selected_date, shift)
+        if len(set(day[shift]) | set(selected)) > max(required, self.STAFF_PER_SHIFT):
+            QMessageBox.warning(self, "Vượt số lượng nhân viên", f"Ca này cần tối đa {max(required, self.STAFF_PER_SHIFT)} nhân viên.")
             return
         other_shift = "Chiều" if shift == "Sáng" else "Sáng"
         conflict = [name for name in selected if name in day[other_shift]]
@@ -299,6 +352,7 @@ class ShiftResultPage(QWidget):
             checkbox.setChecked(False)
 
     def generate_week_schedule(self):
+        started = perf_counter()
         dates = self._week_dates()
         assignments = {self._date_key(date): {shift: [] for shift in self.SHIFTS} for date in dates}
         weekly_count = {name: 0 for name, _role in self.EMPLOYEES}
@@ -328,11 +382,21 @@ class ShiftResultPage(QWidget):
             return False
 
         if not place(0):
+            elapsed = perf_counter() - started
+            self.experiment_label.setText(
+                f"Kết quả Backtracking: Không tìm được lịch hợp lệ · thời gian {elapsed:.4f} giây · "
+                f"{self.STAFF_PER_SHIFT} nhân viên/ca · tối đa {self.MAX_SHIFTS_PER_WEEK} ca/nhân viên/tuần."
+            )
             QMessageBox.warning(self, "Không thể tạo lịch", "Không tìm được lịch thỏa mãn giới hạn ca làm hiện tại.")
             return
+        elapsed = perf_counter() - started
         for date in dates:
             self.schedules[self._date_key(date)] = assignments[self._date_key(date)]
         self._refresh_view()
+        self.experiment_label.setText(
+            f"Kết quả Backtracking: Lịch đủ {len(tasks)} ca · thời gian {elapsed:.4f} giây · "
+            f"{self.STAFF_PER_SHIFT} nhân viên/ca · tối đa {self.MAX_SHIFTS_PER_WEEK} ca/nhân viên/tuần."
+        )
         QMessageBox.information(self, "Đã tạo lịch", "Lịch tuần đã được tạo bằng thuật toán quay lui. Bạn có thể điều chỉnh hoặc lưu lịch.")
 
     def _employee_index(self, name):
@@ -341,7 +405,8 @@ class ShiftResultPage(QWidget):
     def _save_schedule(self, published):
         dates = self._week_dates()
         if published:
-            incomplete = [date for date in dates for shift in self.SHIFTS if len(self._day_schedule(date)[shift]) < self.STAFF_PER_SHIFT]
+            incomplete = [date for date in dates for shift in self.SHIFTS
+                          if len(self._day_schedule(date)[shift]) < max(self._required_staff(date, shift), self.STAFF_PER_SHIFT)]
             if incomplete:
                 QMessageBox.warning(self, "Lịch chưa hoàn chỉnh", "Hãy phân đủ 2 nhân viên cho cả 14 ca trước khi công bố.")
                 return
@@ -396,7 +461,10 @@ class ShiftResultPage(QWidget):
                 text = "\n".join(names) if names else "Chưa phân công"
                 item = QTableWidgetItem(text)
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                if len(names) >= self.STAFF_PER_SHIFT:
+                target = self._required_staff(date, shift)
+                required = max(target, self.STAFF_PER_SHIFT)
+                active_slot = not hasattr(self, "algorithm_data") or target > 0
+                if active_slot and len(names) >= required:
                     item.setBackground(QColor("#E6F4EA"))
                     item.setForeground(QColor("#237A45"))
                     covered += 1
@@ -406,12 +474,17 @@ class ShiftResultPage(QWidget):
                 else:
                     item.setForeground(QColor("#8690A3"))
                 self.week_table.setItem(row, col, item)
-                total_hours += len(names) * (8 if shift == "Sáng" else 7)
+                shift_data = next((item for item in getattr(self, "algorithm_data", {}).get("shifts", [])
+                                   if item["name"] == shift), None)
+                duration = shift_data["hours"] if shift_data else (8 if shift == "Sáng" else 7)
+                total_hours += len(names) * duration
             self.week_table.setRowHeight(row, 48)
 
         self.hours_value.setText(f"{total_hours} giờ")
-        self.coverage_value.setText(f"{covered}/14")
-        self.missing_value.setText(str(14 - covered))
+        total_slots = (sum(self._required_staff(date, shift) > 0 for date in dates for shift in self.SHIFTS)
+                       if hasattr(self, "algorithm_data") else len(dates) * len(self.SHIFTS))
+        self.coverage_value.setText(f"{covered}/{total_slots}")
+        self.missing_value.setText(str(total_slots - covered))
         week_key = self._date_key(dates[0])
         self.status_value.setText("Đã công bố" if week_key in self.published_weeks else "Bản nháp")
 

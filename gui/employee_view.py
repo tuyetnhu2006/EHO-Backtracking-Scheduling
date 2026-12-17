@@ -914,6 +914,15 @@ class EmployeePage(QWidget):
             )
             self.table.setCellWidget(row, 4, status_button)
 
+    def load_algorithm_dataset(self, data, dataset_path=None):
+        if dataset_path is not None:
+            self.dataset_path = Path(dataset_path)
+        self.employees = data["employees"]
+        self._editing_employee_id = None
+        self._refresh_position_filter()
+        self._populate_employee_table()
+        self._filter_employees()
+
     def delete_employee(self):
         if self._editing_employee_id is not None:
             return

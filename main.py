@@ -1,4 +1,7 @@
 import sys
+import json
+from datetime import date, timedelta
+from pathlib import Path
 
 from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import (
@@ -20,6 +23,7 @@ from gui.shift_view import ShiftManagementPage
 from gui.schedule_view import ShiftResultPage
 from gui.dashboard import DashboardPage
 from gui.setting import SettingsPage
+from gui.comparison_view import ComparisonPage
 
 
 class HeaderWidget(QFrame):
@@ -81,6 +85,7 @@ class MainWindow(QMainWindow):
         self.btn_shift = QPushButton(" Quản lý ca làm")
         self.btn_schedule = QPushButton(" Lịch & kết quả")
         self.btn_settings = QPushButton(" Cài đặt")
+        self.btn_comparison = QPushButton(" So sánh thuật toán")
 
         self.btn_dashboard.setIcon(
             qta.icon("fa5s.home", color="white")
@@ -101,12 +106,14 @@ class MainWindow(QMainWindow):
         self.btn_settings.setIcon(
             qta.icon("fa5s.cog", color="white")
         )
+        self.btn_comparison.setIcon(qta.icon("fa5s.chart-bar", color="white"))
 
         buttons = [
             self.btn_dashboard,
             self.btn_employee,
             self.btn_shift,
             self.btn_schedule,
+            self.btn_comparison,
             self.btn_settings
         ]
 
@@ -124,12 +131,14 @@ class MainWindow(QMainWindow):
         self.shift_page = ShiftManagementPage()
         self.schedule_page = ShiftResultPage()
         self.settings_page = SettingsPage()
+        self.comparison_page = ComparisonPage()
 
         self.stack.addWidget(self.dashboard_page)   # 0
         self.stack.addWidget(self.employee_page)    # 1
         self.stack.addWidget(self.shift_page)       # 2
         self.stack.addWidget(self.schedule_page)    # 3
         self.stack.addWidget(self.settings_page)    # 4
+        self.stack.addWidget(self.comparison_page)  # 5
 
         body_layout.addWidget(self.sidebar)
         body_layout.addWidget(self.stack)
@@ -154,6 +163,10 @@ class MainWindow(QMainWindow):
 
         self.btn_settings.clicked.connect(
             lambda: self.stack.setCurrentIndex(4)
+        )
+
+        self.btn_comparison.clicked.connect(
+            lambda: self.stack.setCurrentIndex(5)
         )
 
     def setup_style(self):
@@ -221,6 +234,37 @@ class MainWindow(QMainWindow):
         }
 
         """)
+
+    def apply_algorithm_result(self, payload):
+        data, results = payload["data"], payload["results"]
+        candidates = [(name, result) for name, result in results.items() if result.get("cells")]
+        if not candidates:
+            return
+        name, result = min(candidates, key=lambda item: (not item[1].get("valid", False),
+                                                         item[1].get("fitness", float("inf"))))
+        start = date.fromisoformat(data["startDate"])
+        assignments = {(start + timedelta(days=day)).isoformat():
+                       {shift["name"]: [] for shift in data["shifts"]}
+                       for day in range(7)}
+        for employee_index, employee in enumerate(data["employees"]):
+            for day, demand_index in enumerate(result["cells"][employee_index * 7:employee_index * 7 + 7]):
+                if demand_index >= 0:
+                    job = data["demands"][demand_index]
+                    assignments[(start + timedelta(days=day)).isoformat()][job["shift"]].append(employee["name"])
+        schedule_path = Path(__file__).resolve().parent / "datasets" / "schedules.json"
+        schedule_path.write_text(json.dumps({"schedules": assignments, "published_weeks": []},
+                                            ensure_ascii=False, indent=2), encoding="utf-8")
+        datasets_dir = Path(__file__).resolve().parent / "datasets"
+        source_name = Path(payload.get("source", "")).name
+        if source_name in {"small.json", "medium.json", "large.json", "difficult.json"}:
+            employee_data_path = datasets_dir / source_name
+        else:
+            employee_data_path = datasets_dir / "algorithm_input.json"
+            employee_data_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        self.employee_page.load_algorithm_dataset(data, employee_data_path)
+        self.shift_page.apply_algorithm_result(data, assignments)
+        self.schedule_page.apply_algorithm_result(data, assignments, name, result)
+        self.stack.setCurrentIndex(3)
 
 
 if __name__ == "__main__":

@@ -33,7 +33,7 @@ TEMPLATE = ROOT / "Mau_phan_ca.xlsx"
 EXCEL = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 SAMPLES = {p.name: p for p in (ROOT / "datasets").glob("*.json")
-           if p.stem in ("small", "medium", "large")}
+           if p.stem in ("small", "medium", "large", "difficult") and p.stat().st_size > 0}
 PARAMS = {
     "max_states": ("Giới hạn trạng thái", 100000, 1, 1000000),
     "rounds": ("Số vòng lặp", 50, 1, 1000),
@@ -110,6 +110,7 @@ class Session:
         self.stop = Event()
         self.running = False
         self.desktop = None
+        self.on_complete = None
         self.clear()
         if "medium.json" in SAMPLES:
             try:
@@ -190,6 +191,10 @@ class Session:
             with self.lock:
                 self.notice = "Xếp ca đã dừng" if self.stop.is_set() else notice
                 self.running = False
+                callback = self.on_complete
+                payload = {"data": deepcopy(self.data), "results": deepcopy(self.results), "source": self.name}
+            if callback and self.results and not self.notice:
+                callback(payload)
 
 
 
@@ -305,7 +310,7 @@ def files(state, version):
     data = state.data
     disabled = "" if data else "disabled"
     choices = "".join(f'<option {"selected" if n == state.name else ""}>{n}</option>'
-                      for n in ("medium.json", "small.json", "large.json") if n in SAMPLES)
+                      for n in ("medium.json", "small.json", "large.json", "difficult.json") if n in SAMPLES)
     info = ""
     if data:
         count = sum(sum(job["counts"]) for job in data["demands"])
@@ -566,6 +571,7 @@ class Web(BaseHTTPRequestHandler):
         if path == "/template" and self.command == "GET":
             return self.reply(TEMPLATE.read_bytes(), EXCEL)
         state = self.session()
+        state.on_complete = getattr(self.server, "on_algorithm_complete", None)
         if self.command == "GET" and path in ("/", "/edit", "/preview"):
             with state.lock:
                 html = page(state, path)

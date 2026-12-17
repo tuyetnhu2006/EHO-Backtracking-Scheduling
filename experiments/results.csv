@@ -1,7 +1,9 @@
-dataset,algorithm,trials,mean_runtime_seconds,best_fitness,mean_fitness,valid_schedule_rate,mean_fitness_evaluations,mean_search_states
-small,Backtracking,3,0.002304,251.000000,251.000000,1.0000,1.00,22.00
-small,EHO,3,0.129853,117.000000,117.000000,1.0000,113.00,
-medium,Backtracking,3,0.017742,988.000000,988.000000,1.0000,1.00,113.00
-medium,EHO,3,0.970459,436.000000,465.000000,1.0000,205.00,
-large,Backtracking,3,0.053849,3511.000000,3511.000000,1.0000,1.00,225.00
-large,EHO,3,1.926826,2015.000000,2021.333333,1.0000,215.33,
+dataset,algorithm,trials,mean_runtime_seconds,best_fitness,mean_fitness,valid_schedule_rate,mean_fitness_evaluations,mean_search_states,max_states,eho_rounds,eho_population,eho_clans,seed
+small,Backtracking,4,0.012046,251.000000,251.000000,1.0000,1.00,22.00,50000,10,20,5,42
+small,EHO,4,0.247626,117.000000,117.000000,1.0000,113.75,,50000,10,20,5,42
+medium,Backtracking,4,0.021608,988.000000,988.000000,1.0000,1.00,113.00,50000,10,20,5,42
+medium,EHO,4,2.049910,436.000000,463.500000,1.0000,206.00,,50000,10,20,5,42
+large,Backtracking,4,0.120217,3511.000000,3511.000000,1.0000,1.00,225.00,50000,10,20,5,42
+large,EHO,4,3.965728,2015.000000,2026.750000,1.0000,216.25,,50000,10,20,5,42
+difficult,Backtracking,4,0.160937,4382.000000,4382.000000,1.0000,1.00,302.00,50000,10,20,5,42
+difficult,EHO,4,8.243558,2521.000000,2540.250000,1.0000,219.25,,50000,10,20,5,42

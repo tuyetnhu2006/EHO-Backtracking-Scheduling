@@ -13,7 +13,7 @@ from PyQt6.QtWidgets import (
 class AddShiftDialog(QDialog):
     """Dialog for assigning one employee to a shift on a selected date."""
 
-    def __init__(self, parent, employees, selected_date):
+    def __init__(self, parent, employees, selected_date, shifts=("Sáng", "Chiều")):
         super().__init__(parent)
         self.setWindowTitle("Thêm ca làm")
         self.setMinimumWidth(390)
@@ -26,7 +26,7 @@ class AddShiftDialog(QDialog):
         self.date_input.setDisplayFormat("dd/MM/yyyy")
 
         self.shift_input = QComboBox()
-        self.shift_input.addItems(["Sáng", "Chiều"])
+        self.shift_input.addItems(list(shifts))
 
         self.employee_input = QComboBox()
         for name, role in employees:
@@ -99,6 +99,26 @@ class ShiftManagementPage(QWidget):
                 self, "Không thể đọc lịch", f"Không đọc được dữ liệu lịch:\n{error}"
             )
         return {}, set()
+
+    def apply_algorithm_result(self, data, schedules):
+        self.algorithm_data = data
+        self.EMPLOYEES = [(person["name"], person["skills"][0]) for person in data["employees"]]
+        self.SHIFTS = tuple(shift["name"] for shift in data["shifts"])
+        self.SHIFT_TIMES = {
+            shift["name"]: f'{shift["startHour"]:02}:00–{(shift["startHour"] + shift["hours"]) % 24:02}:00'
+            for shift in data["shifts"]
+        }
+        self.REQUIRED_BY_DAY = [sum(job["counts"][day] for job in data["demands"])
+                                for day in range(7)]
+        self.schedules = schedules
+        self.published_weeks = set()
+        start = QDate.fromString(data["startDate"], "yyyy-MM-dd")
+        self.selected_date = start
+        self.position_filter.clear()
+        self.position_filter.addItems(["Tất cả vị trí", *sorted({role for _, role in self.EMPLOYEES})])
+        self.shift_filter.clear()
+        self.shift_filter.addItems(["Tất cả ca", *self.SHIFTS, "Nghỉ"])
+        self._refresh_calendar()
 
     def _save_schedules(self):
         payload = {
@@ -261,6 +281,9 @@ class ShiftManagementPage(QWidget):
         return label
 
     def _week_dates(self):
+        if hasattr(self, "algorithm_data"):
+            start = QDate.fromString(self.algorithm_data["startDate"], "yyyy-MM-dd")
+            return [start.addDays(offset) for offset in range(7)]
         monday = self.selected_date.addDays(1 - self.selected_date.dayOfWeek())
         return [monday.addDays(offset) for offset in range(7)]
 
@@ -370,12 +393,14 @@ class ShiftManagementPage(QWidget):
             names = set(assignments.get("Sáng", [])) | set(assignments.get("Chiều", []))
             count = len(names)
             total_assigned += count
-            if count < self.REQUIRED_PER_DAY:
+            required = (self.REQUIRED_BY_DAY[column - 1] if hasattr(self, "REQUIRED_BY_DAY")
+                        else self.REQUIRED_PER_DAY)
+            if count < required:
                 shortage_days += 1
             item = QTableWidgetItem(f"{count} người")
             item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             item.setFont(self._bold_font(10))
-            item.setForeground(QBrush(QColor("#B94242" if count < self.REQUIRED_PER_DAY else "#1F1D5A")))
+            item.setForeground(QBrush(QColor("#B94242" if count < required else "#1F1D5A")))
             if day == QDate.currentDate():
                 item.setBackground(QBrush(QColor("#EEF4FC")))
             self.week_table.setItem(footer_row, column, item)
@@ -384,7 +409,7 @@ class ShiftManagementPage(QWidget):
         self.status_label.setText(
             f"Đang hiển thị {len(employees)} nhân viên · "
             f"{total_assigned} lượt phân công trong tuần · "
-            f"{shortage_days} ngày chưa đủ {self.REQUIRED_PER_DAY} người"
+            f"{shortage_days} ngày chưa đủ người theo nhu cầu"
         )
 
     @staticmethod
@@ -395,7 +420,7 @@ class ShiftManagementPage(QWidget):
         return font
 
     def _add_assignment(self):
-        dialog = AddShiftDialog(self, self.EMPLOYEES, self.selected_date)
+        dialog = AddShiftDialog(self, self.EMPLOYEES, self.selected_date, self.SHIFTS)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
 

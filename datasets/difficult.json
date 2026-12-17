@@ -1,0 +1,2003 @@
+{
+  "startDate": "2026-12-14",
+  "minRestHours": 11,
+  "department": "Cà phê Mộc · Cầu Giấy",
+  "employees": [
+    {
+      "id": "NV01",
+      "name": "Lê Anh Thư",
+      "sdt": "0004826193",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 31,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 1
+        }
+      ],
+      "wishes": [
+        {
+          "day": 5,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV02",
+      "name": "Trần Hải Đăng",
+      "sdt": "0001047852",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 3,
+          "shift": "Tối"
+        }
+      ]
+    },
+    {
+      "id": "NV03",
+      "name": "Đỗ Ngọc Hà",
+      "sdt": "0009382714",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 1,
+          "shift": "Chiều"
+        }
+      ],
+      "previousEnd": "2026-12-14T00:00:00"
+    },
+    {
+      "id": "NV04",
+      "name": "Vũ Thanh Bình",
+      "sdt": "0002764138",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 5,
+          "shift": "Tối"
+        }
+      ],
+      "wishes": [
+        {
+          "day": 7
+        }
+      ]
+    },
+    {
+      "id": "NV05",
+      "name": "Tạ Ngọc Anh",
+      "sdt": "0006509281",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 2,
+          "shift": "Chiều"
+        }
+      ]
+    },
+    {
+      "id": "NV06",
+      "name": "Lâm Minh Đức",
+      "sdt": "0003175649",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 4,
+          "shift": "Sáng"
+        }
+      ],
+      "wishes": [
+        {
+          "day": 6,
+          "shift": "Tối"
+        }
+      ]
+    },
+    {
+      "id": "NV07",
+      "name": "Hà Thanh Vân",
+      "sdt": "0008241065",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 4,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV08",
+      "name": "Bùi Anh Duy",
+      "sdt": "0005903472",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 7
+        }
+      ],
+      "wishes": [
+        {
+          "day": 3,
+          "shift": "Chiều"
+        }
+      ]
+    },
+    {
+      "id": "NV09",
+      "name": "Phan Quỳnh Mai",
+      "sdt": "0001682395",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 7,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV10",
+      "name": "Đào Minh Hiếu",
+      "sdt": "0007458016",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 6,
+          "shift": "Chiều"
+        }
+      ],
+      "wishes": [
+        {
+          "day": 1
+        }
+      ]
+    },
+    {
+      "id": "NV11",
+      "name": "Lê Thảo Nhi",
+      "sdt": "0002936571",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 6,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV12",
+      "name": "Đinh Thùy Chi",
+      "sdt": "0008642190",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 1,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 2,
+          "shift": "Tối"
+        }
+      ]
+    },
+    {
+      "id": "NV13",
+      "name": "Phạm Đức Anh",
+      "sdt": "0004178306",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 3
+        }
+      ],
+      "wishes": [
+        {
+          "day": 1,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV14",
+      "name": "Hoàng Anh Tú",
+      "sdt": "0000529467",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 4,
+          "shift": "Chiều"
+        }
+      ],
+      "previousEnd": "2026-12-14T00:00:00"
+    },
+    {
+      "id": "NV15",
+      "name": "Vũ Hà Vy",
+      "sdt": "0007813254",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 5
+        }
+      ]
+    },
+    {
+      "id": "NV16",
+      "name": "Trịnh Khánh Hòa",
+      "sdt": "0002396081",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [
+        {
+          "day": 4,
+          "shift": "Tối"
+        }
+      ],
+      "wishes": [
+        {
+          "day": 3,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV17",
+      "name": "Lê Hoàng Long",
+      "sdt": "0009061427",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 7,
+          "shift": "Tối"
+        }
+      ]
+    },
+    {
+      "id": "NV18",
+      "name": "Ngô Bảo Ngọc",
+      "sdt": "0003547920",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [
+        {
+          "day": 1,
+          "shift": "Sáng"
+        }
+      ],
+      "wishes": []
+    },
+    {
+      "id": "NV19",
+      "name": "Đỗ Chính Nam",
+      "sdt": "0006280135",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 6,
+          "shift": "Chiều"
+        }
+      ]
+    },
+    {
+      "id": "NV20",
+      "name": "Trần Mai Anh",
+      "sdt": "0001935846",
+      "status": "Đang làm",
+      "skills": [
+        "Thu ngân"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 6
+        }
+      ],
+      "wishes": [
+        {
+          "day": 3,
+          "shift": "Tối"
+        }
+      ]
+    },
+    {
+      "id": "NV21",
+      "name": "Vũ Bảo Hân",
+      "sdt": "0005724019",
+      "status": "Đang làm",
+      "skills": [
+        "Thu ngân"
+      ],
+      "targetHours": 24,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 4,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV22",
+      "name": "Lê Việt Anh",
+      "sdt": "0008391752",
+      "status": "Đang làm",
+      "skills": [
+        "Thu ngân"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [
+        {
+          "day": 2,
+          "shift": "Chiều"
+        }
+      ],
+      "wishes": []
+    },
+    {
+      "id": "NV23",
+      "name": "Phan Thanh Tùng",
+      "sdt": "0004619278",
+      "status": "Đang làm",
+      "skills": [
+        "Thu ngân"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 1,
+          "shift": "Chiều"
+        }
+      ],
+      "previousEnd": "2026-12-14T00:00:00"
+    },
+    {
+      "id": "NV24",
+      "name": "Hà Linh Đan",
+      "sdt": "0007053184",
+      "status": "Đang làm",
+      "skills": [
+        "Thu ngân"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [
+        {
+          "day": 5,
+          "shift": "Tối"
+        }
+      ],
+      "wishes": []
+    },
+    {
+      "id": "NV25",
+      "name": "Nguyễn Mai Phương",
+      "sdt": "0008814207",
+      "status": "Đã nghỉ",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "NV26",
+      "name": "Trần Quốc Khánh",
+      "sdt": "0003579064",
+      "status": "Đã nghỉ",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "NV27",
+      "name": "Lý Bảo Châu",
+      "sdt": "0001426835",
+      "status": "Đã nghỉ",
+      "skills": [
+        "Thu ngân"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "NV28",
+      "name": "Đình Bắc",
+      "sdt": "0986787878",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 0,
+      "targetNights": 0,
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "NV29",
+      "name": "Lê Anh Thư - Expansion 1",
+      "sdt": "0990000000",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 31,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 1
+        }
+      ],
+      "wishes": [
+        {
+          "day": 5,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV30",
+      "name": "Lê Anh Thư - Expansion 2",
+      "sdt": "0990000001",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 31,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 1
+        }
+      ],
+      "wishes": [
+        {
+          "day": 5,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV31",
+      "name": "Trần Hải Đăng - Expansion 1",
+      "sdt": "0990000002",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 3,
+          "shift": "Tối"
+        }
+      ]
+    },
+    {
+      "id": "NV32",
+      "name": "Trần Hải Đăng - Expansion 2",
+      "sdt": "0990000003",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 3,
+          "shift": "Tối"
+        }
+      ]
+    },
+    {
+      "id": "NV33",
+      "name": "Đỗ Ngọc Hà - Expansion 1",
+      "sdt": "0990000004",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 1,
+          "shift": "Chiều"
+        }
+      ],
+      "previousEnd": "2026-12-14T00:00:00"
+    },
+    {
+      "id": "NV34",
+      "name": "Đỗ Ngọc Hà - Expansion 2",
+      "sdt": "0990000005",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 1,
+          "shift": "Chiều"
+        }
+      ],
+      "previousEnd": "2026-12-14T00:00:00"
+    },
+    {
+      "id": "NV35",
+      "name": "Vũ Thanh Bình - Expansion 1",
+      "sdt": "0990000006",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 5,
+          "shift": "Tối"
+        }
+      ],
+      "wishes": [
+        {
+          "day": 7
+        }
+      ]
+    },
+    {
+      "id": "NV36",
+      "name": "Vũ Thanh Bình - Expansion 2",
+      "sdt": "0990000007",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 5,
+          "shift": "Tối"
+        }
+      ],
+      "wishes": [
+        {
+          "day": 7
+        }
+      ]
+    },
+    {
+      "id": "NV37",
+      "name": "Tạ Ngọc Anh - Expansion 1",
+      "sdt": "0990000008",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 2,
+          "shift": "Chiều"
+        }
+      ]
+    },
+    {
+      "id": "NV38",
+      "name": "Tạ Ngọc Anh - Expansion 2",
+      "sdt": "0990000009",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 2,
+          "shift": "Chiều"
+        }
+      ]
+    },
+    {
+      "id": "NV39",
+      "name": "Lâm Minh Đức - Expansion 1",
+      "sdt": "0990000010",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 4,
+          "shift": "Sáng"
+        }
+      ],
+      "wishes": [
+        {
+          "day": 6,
+          "shift": "Tối"
+        }
+      ]
+    },
+    {
+      "id": "NV40",
+      "name": "Lâm Minh Đức - Expansion 2",
+      "sdt": "0990000011",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 4,
+          "shift": "Sáng"
+        }
+      ],
+      "wishes": [
+        {
+          "day": 6,
+          "shift": "Tối"
+        }
+      ]
+    },
+    {
+      "id": "NV41",
+      "name": "Hà Thanh Vân - Expansion 1",
+      "sdt": "0990000012",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 4,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV42",
+      "name": "Hà Thanh Vân - Expansion 2",
+      "sdt": "0990000013",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 4,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV43",
+      "name": "Bùi Anh Duy - Expansion 1",
+      "sdt": "0990000014",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 7
+        }
+      ],
+      "wishes": [
+        {
+          "day": 3,
+          "shift": "Chiều"
+        }
+      ]
+    },
+    {
+      "id": "NV44",
+      "name": "Bùi Anh Duy - Expansion 2",
+      "sdt": "0990000015",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 7
+        }
+      ],
+      "wishes": [
+        {
+          "day": 3,
+          "shift": "Chiều"
+        }
+      ]
+    },
+    {
+      "id": "NV45",
+      "name": "Phan Quỳnh Mai - Expansion 1",
+      "sdt": "0990000016",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 7,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV46",
+      "name": "Phan Quỳnh Mai - Expansion 2",
+      "sdt": "0990000017",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 7,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV47",
+      "name": "Đào Minh Hiếu - Expansion 1",
+      "sdt": "0990000018",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 6,
+          "shift": "Chiều"
+        }
+      ],
+      "wishes": [
+        {
+          "day": 1
+        }
+      ]
+    },
+    {
+      "id": "NV48",
+      "name": "Đào Minh Hiếu - Expansion 2",
+      "sdt": "0990000019",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 6,
+          "shift": "Chiều"
+        }
+      ],
+      "wishes": [
+        {
+          "day": 1
+        }
+      ]
+    },
+    {
+      "id": "NV49",
+      "name": "Lê Thảo Nhi - Expansion 1",
+      "sdt": "0990000020",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 6,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV50",
+      "name": "Lê Thảo Nhi - Expansion 2",
+      "sdt": "0990000021",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 6,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV51",
+      "name": "Đinh Thùy Chi - Expansion 1",
+      "sdt": "0990000022",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 1,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 2,
+          "shift": "Tối"
+        }
+      ]
+    },
+    {
+      "id": "NV52",
+      "name": "Đinh Thùy Chi - Expansion 2",
+      "sdt": "0990000023",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 1,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 2,
+          "shift": "Tối"
+        }
+      ]
+    },
+    {
+      "id": "NV53",
+      "name": "Phạm Đức Anh - Expansion 1",
+      "sdt": "0990000024",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 3
+        }
+      ],
+      "wishes": [
+        {
+          "day": 1,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV54",
+      "name": "Phạm Đức Anh - Expansion 2",
+      "sdt": "0990000025",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 3
+        }
+      ],
+      "wishes": [
+        {
+          "day": 1,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV55",
+      "name": "Hoàng Anh Tú - Expansion 1",
+      "sdt": "0990000026",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 4,
+          "shift": "Chiều"
+        }
+      ],
+      "previousEnd": "2026-12-14T00:00:00"
+    },
+    {
+      "id": "NV56",
+      "name": "Hoàng Anh Tú - Expansion 2",
+      "sdt": "0990000027",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 4,
+          "shift": "Chiều"
+        }
+      ],
+      "previousEnd": "2026-12-14T00:00:00"
+    },
+    {
+      "id": "NV57",
+      "name": "Vũ Hà Vy - Expansion 1",
+      "sdt": "0990000028",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 5
+        }
+      ]
+    },
+    {
+      "id": "NV58",
+      "name": "Vũ Hà Vy - Expansion 2",
+      "sdt": "0990000029",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 5
+        }
+      ]
+    },
+    {
+      "id": "NV59",
+      "name": "Trịnh Khánh Hòa - Expansion 1",
+      "sdt": "0990000030",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [
+        {
+          "day": 4,
+          "shift": "Tối"
+        }
+      ],
+      "wishes": [
+        {
+          "day": 3,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV60",
+      "name": "Trịnh Khánh Hòa - Expansion 2",
+      "sdt": "0990000031",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [
+        {
+          "day": 4,
+          "shift": "Tối"
+        }
+      ],
+      "wishes": [
+        {
+          "day": 3,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV61",
+      "name": "Lê Hoàng Long - Expansion 1",
+      "sdt": "0990000032",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 7,
+          "shift": "Tối"
+        }
+      ]
+    },
+    {
+      "id": "NV62",
+      "name": "Lê Hoàng Long - Expansion 2",
+      "sdt": "0990000033",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 7,
+          "shift": "Tối"
+        }
+      ]
+    },
+    {
+      "id": "NV63",
+      "name": "Ngô Bảo Ngọc - Expansion 1",
+      "sdt": "0990000034",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [
+        {
+          "day": 1,
+          "shift": "Sáng"
+        }
+      ],
+      "wishes": []
+    },
+    {
+      "id": "NV64",
+      "name": "Ngô Bảo Ngọc - Expansion 2",
+      "sdt": "0990000035",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [
+        {
+          "day": 1,
+          "shift": "Sáng"
+        }
+      ],
+      "wishes": []
+    },
+    {
+      "id": "NV65",
+      "name": "Đỗ Chính Nam - Expansion 1",
+      "sdt": "0990000036",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 6,
+          "shift": "Chiều"
+        }
+      ]
+    },
+    {
+      "id": "NV66",
+      "name": "Đỗ Chính Nam - Expansion 2",
+      "sdt": "0990000037",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 6,
+          "shift": "Chiều"
+        }
+      ]
+    },
+    {
+      "id": "NV67",
+      "name": "Trần Mai Anh - Expansion 1",
+      "sdt": "0990000038",
+      "status": "Đang làm",
+      "skills": [
+        "Thu ngân"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 6
+        }
+      ],
+      "wishes": [
+        {
+          "day": 3,
+          "shift": "Tối"
+        }
+      ]
+    },
+    {
+      "id": "NV68",
+      "name": "Trần Mai Anh - Expansion 2",
+      "sdt": "0990000039",
+      "status": "Đang làm",
+      "skills": [
+        "Thu ngân"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 6
+        }
+      ],
+      "wishes": [
+        {
+          "day": 3,
+          "shift": "Tối"
+        }
+      ]
+    },
+    {
+      "id": "NV69",
+      "name": "Vũ Bảo Hân - Expansion 1",
+      "sdt": "0990000040",
+      "status": "Đang làm",
+      "skills": [
+        "Thu ngân"
+      ],
+      "targetHours": 24,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 4,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV70",
+      "name": "Vũ Bảo Hân - Expansion 2",
+      "sdt": "0990000041",
+      "status": "Đang làm",
+      "skills": [
+        "Thu ngân"
+      ],
+      "targetHours": 24,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 4,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "NV71",
+      "name": "Lê Việt Anh - Expansion 1",
+      "sdt": "0990000042",
+      "status": "Đang làm",
+      "skills": [
+        "Thu ngân"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [
+        {
+          "day": 2,
+          "shift": "Chiều"
+        }
+      ],
+      "wishes": []
+    },
+    {
+      "id": "NV72",
+      "name": "Lê Việt Anh - Expansion 2",
+      "sdt": "0990000043",
+      "status": "Đang làm",
+      "skills": [
+        "Thu ngân"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [
+        {
+          "day": 2,
+          "shift": "Chiều"
+        }
+      ],
+      "wishes": []
+    },
+    {
+      "id": "NV73",
+      "name": "Phan Thanh Tùng - Expansion 1",
+      "sdt": "0990000044",
+      "status": "Đang làm",
+      "skills": [
+        "Thu ngân"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 1,
+          "shift": "Chiều"
+        }
+      ],
+      "previousEnd": "2026-12-14T00:00:00"
+    },
+    {
+      "id": "NV74",
+      "name": "Phan Thanh Tùng - Expansion 2",
+      "sdt": "0990000045",
+      "status": "Đang làm",
+      "skills": [
+        "Thu ngân"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 1,
+          "shift": "Chiều"
+        }
+      ],
+      "previousEnd": "2026-12-14T00:00:00"
+    },
+    {
+      "id": "NV75",
+      "name": "Hà Linh Đan - Expansion 1",
+      "sdt": "0990000046",
+      "status": "Đang làm",
+      "skills": [
+        "Thu ngân"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [
+        {
+          "day": 5,
+          "shift": "Tối"
+        }
+      ],
+      "wishes": []
+    },
+    {
+      "id": "NV76",
+      "name": "Hà Linh Đan - Expansion 2",
+      "sdt": "0990000047",
+      "status": "Đang làm",
+      "skills": [
+        "Thu ngân"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [
+        {
+          "day": 5,
+          "shift": "Tối"
+        }
+      ],
+      "wishes": []
+    },
+    {
+      "id": "NV77",
+      "name": "Đình Bắc - Expansion 1",
+      "sdt": "0990000048",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 0,
+      "targetNights": 0,
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "NV78",
+      "name": "Đình Bắc - Expansion 2",
+      "sdt": "0990000049",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 0,
+      "targetNights": 0,
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "DF001",
+      "name": "Lê Anh Thư (Tăng cường 1)",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 31,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 1
+        }
+      ],
+      "wishes": [
+        {
+          "day": 5,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "DF002",
+      "name": "Trần Hải Đăng (Tăng cường 2)",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 3,
+          "shift": "Tối"
+        }
+      ]
+    },
+    {
+      "id": "DF003",
+      "name": "Đỗ Ngọc Hà (Tăng cường 3)",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 1,
+          "shift": "Chiều"
+        }
+      ],
+      "previousEnd": "2026-12-14T00:00:00"
+    },
+    {
+      "id": "DF004",
+      "name": "Vũ Thanh Bình (Tăng cường 4)",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 5,
+          "shift": "Tối"
+        }
+      ],
+      "wishes": [
+        {
+          "day": 7
+        }
+      ]
+    },
+    {
+      "id": "DF005",
+      "name": "Tạ Ngọc Anh (Tăng cường 5)",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 2,
+          "shift": "Chiều"
+        }
+      ]
+    },
+    {
+      "id": "DF006",
+      "name": "Lâm Minh Đức (Tăng cường 6)",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 4,
+          "shift": "Sáng"
+        }
+      ],
+      "wishes": [
+        {
+          "day": 6,
+          "shift": "Tối"
+        }
+      ]
+    },
+    {
+      "id": "DF007",
+      "name": "Hà Thanh Vân (Tăng cường 7)",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 4,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "DF008",
+      "name": "Bùi Anh Duy (Tăng cường 8)",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 7
+        }
+      ],
+      "wishes": [
+        {
+          "day": 3,
+          "shift": "Chiều"
+        }
+      ]
+    },
+    {
+      "id": "DF009",
+      "name": "Phan Quỳnh Mai (Tăng cường 9)",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 7,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "DF010",
+      "name": "Đào Minh Hiếu (Tăng cường 10)",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 6,
+          "shift": "Chiều"
+        }
+      ],
+      "wishes": [
+        {
+          "day": 1
+        }
+      ]
+    },
+    {
+      "id": "DF011",
+      "name": "Lê Thảo Nhi (Tăng cường 11)",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 6,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "DF012",
+      "name": "Đinh Thùy Chi (Tăng cường 12)",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 30,
+      "targetNights": 1,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 2,
+          "shift": "Tối"
+        }
+      ]
+    },
+    {
+      "id": "DF013",
+      "name": "Phạm Đức Anh (Tăng cường 13)",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 3
+        }
+      ],
+      "wishes": [
+        {
+          "day": 1,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "DF014",
+      "name": "Hoàng Anh Tú (Tăng cường 14)",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 4,
+          "shift": "Chiều"
+        }
+      ],
+      "previousEnd": "2026-12-14T00:00:00"
+    },
+    {
+      "id": "DF015",
+      "name": "Vũ Hà Vy (Tăng cường 15)",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 5
+        }
+      ]
+    },
+    {
+      "id": "DF016",
+      "name": "Trịnh Khánh Hòa (Tăng cường 16)",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [
+        {
+          "day": 4,
+          "shift": "Tối"
+        }
+      ],
+      "wishes": [
+        {
+          "day": 3,
+          "shift": "Sáng"
+        }
+      ]
+    },
+    {
+      "id": "DF017",
+      "name": "Lê Hoàng Long (Tăng cường 17)",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 7,
+          "shift": "Tối"
+        }
+      ]
+    },
+    {
+      "id": "DF018",
+      "name": "Ngô Bảo Ngọc (Tăng cường 18)",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [
+        {
+          "day": 1,
+          "shift": "Sáng"
+        }
+      ],
+      "wishes": []
+    },
+    {
+      "id": "DF019",
+      "name": "Đỗ Chính Nam (Tăng cường 19)",
+      "status": "Đang làm",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [],
+      "wishes": [
+        {
+          "day": 6,
+          "shift": "Chiều"
+        }
+      ]
+    },
+    {
+      "id": "DF020",
+      "name": "Trần Mai Anh (Tăng cường 20)",
+      "status": "Đang làm",
+      "skills": [
+        "Thu ngân"
+      ],
+      "targetHours": 30,
+      "targetNights": 2,
+      "unavailable": [
+        {
+          "day": 6
+        }
+      ],
+      "wishes": [
+        {
+          "day": 3,
+          "shift": "Tối"
+        }
+      ]
+    }
+  ],
+  "shifts": [
+    {
+      "name": "Sáng",
+      "startHour": 6,
+      "hours": 6,
+      "night": false
+    },
+    {
+      "name": "Chiều",
+      "startHour": 12,
+      "hours": 6,
+      "night": false
+    },
+    {
+      "name": "Tối",
+      "startHour": 18,
+      "hours": 6,
+      "night": true
+    }
+  ],
+  "demands": [
+    {
+      "shift": "Sáng",
+      "role": "Phục vụ",
+      "counts": [
+        8,
+        8,
+        8,
+        8,
+        8,
+        10,
+        10
+      ]
+    },
+    {
+      "shift": "Sáng",
+      "role": "Pha chế",
+      "counts": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ]
+    },
+    {
+      "shift": "Sáng",
+      "role": "Thu ngân",
+      "counts": [
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "shift": "Chiều",
+      "role": "Phục vụ",
+      "counts": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ]
+    },
+    {
+      "shift": "Chiều",
+      "role": "Pha chế",
+      "counts": [
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "shift": "Chiều",
+      "role": "Thu ngân",
+      "counts": [
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    {
+      "shift": "Tối",
+      "role": "Phục vụ",
+      "counts": [
+        8,
+        8,
+        8,
+        8,
+        8,
+        10,
+        10
+      ]
+    },
+    {
+      "shift": "Tối",
+      "role": "Pha chế",
+      "counts": [
+        3,
+        3,
+        3,
+        3,
+        5,
+        5,
+        5
+      ]
+    },
+    {
+      "shift": "Tối",
+      "role": "Thu ngân",
+      "counts": [
+        3,
+        3,
+        3,
+        3,
+        3,
+        3,
+        3
+      ]
+    }
+  ]
+}
