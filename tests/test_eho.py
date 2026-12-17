@@ -118,7 +118,7 @@ class EhoTests(unittest.TestCase):
 
     def test_stopping_and_standalone_mode(self):
         progress = []
-        result = run(self.data, progress.append, lambda: bool(progress), rounds=10)
+        result = run(self.data, progress.append, lambda: bool(progress), rounds=10, reuse_fitness=False)
         self.assertTrue(result.stopped)
         self.assertEqual(progress, [10])
         self.assertEqual(result.history, (None, None))
