@@ -36,6 +36,8 @@ class Result:
 def available(data, job, day, start):
     """Candidates before assigning this week. Day is zero-based."""
     for index, person in enumerate(data["employees"]):
+        if person.get("status", "Đang làm") == "Đã nghỉ":
+            continue
         if job["role"] not in person["skills"]:
             continue
         if any(a["day"] == day + 1 and a.get("shift") in (None, job["shift"])

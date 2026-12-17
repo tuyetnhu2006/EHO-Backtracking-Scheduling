@@ -6,6 +6,8 @@
     {
       "id": "NV01",
       "name": "Lê Anh Thư",
+      "sdt": "0004826193",
+      "status": "Đang làm",
       "skills": [
         "Phục vụ"
       ],
@@ -26,6 +28,8 @@
     {
       "id": "NV02",
       "name": "Trần Hải Đăng",
+      "sdt": "0001047852",
+      "status": "Đang làm",
       "skills": [
         "Phục vụ"
       ],
@@ -42,6 +46,8 @@
     {
       "id": "NV03",
       "name": "Đỗ Ngọc Hà",
+      "sdt": "0009382714",
+      "status": "Đang làm",
       "skills": [
         "Phục vụ"
       ],
@@ -59,6 +65,8 @@
     {
       "id": "NV04",
       "name": "Vũ Thanh Bình",
+      "sdt": "0002764138",
+      "status": "Đang làm",
       "skills": [
         "Phục vụ"
       ],
@@ -79,6 +87,8 @@
     {
       "id": "NV05",
       "name": "Tạ Ngọc Anh",
+      "sdt": "0006509281",
+      "status": "Đang làm",
       "skills": [
         "Phục vụ"
       ],
@@ -95,6 +105,8 @@
     {
       "id": "NV06",
       "name": "Lâm Minh Đức",
+      "sdt": "0003175649",
+      "status": "Đang làm",
       "skills": [
         "Phục vụ"
       ],
@@ -116,6 +128,8 @@
     {
       "id": "NV07",
       "name": "Hà Thanh Vân",
+      "sdt": "0008241065",
+      "status": "Đang làm",
       "skills": [
         "Phục vụ"
       ],
@@ -132,6 +146,8 @@
     {
       "id": "NV08",
       "name": "Bùi Anh Duy",
+      "sdt": "0005903472",
+      "status": "Đang làm",
       "skills": [
         "Phục vụ"
       ],
@@ -152,6 +168,8 @@
     {
       "id": "NV09",
       "name": "Phan Quỳnh Mai",
+      "sdt": "0001682395",
+      "status": "Đang làm",
       "skills": [
         "Phục vụ"
       ],
@@ -168,6 +186,8 @@
     {
       "id": "NV10",
       "name": "Đào Minh Hiếu",
+      "sdt": "0007458016",
+      "status": "Đang làm",
       "skills": [
         "Phục vụ"
       ],
@@ -188,6 +208,8 @@
     {
       "id": "NV11",
       "name": "Lê Thảo Nhi",
+      "sdt": "0002936571",
+      "status": "Đang làm",
       "skills": [
         "Phục vụ"
       ],
@@ -204,6 +226,8 @@
     {
       "id": "NV12",
       "name": "Đinh Thùy Chi",
+      "sdt": "0008642190",
+      "status": "Đang làm",
       "skills": [
         "Phục vụ"
       ],
@@ -220,6 +244,8 @@
     {
       "id": "NV13",
       "name": "Phạm Đức Anh",
+      "sdt": "0004178306",
+      "status": "Đang làm",
       "skills": [
         "Pha chế"
       ],
@@ -240,6 +266,8 @@
     {
       "id": "NV14",
       "name": "Hoàng Anh Tú",
+      "sdt": "0000529467",
+      "status": "Đang làm",
       "skills": [
         "Pha chế"
       ],
@@ -257,6 +285,8 @@
     {
       "id": "NV15",
       "name": "Vũ Hà Vy",
+      "sdt": "0007813254",
+      "status": "Đang làm",
       "skills": [
         "Pha chế"
       ],
@@ -272,6 +302,8 @@
     {
       "id": "NV16",
       "name": "Trịnh Khánh Hòa",
+      "sdt": "0002396081",
+      "status": "Đang làm",
       "skills": [
         "Pha chế"
       ],
@@ -293,6 +325,8 @@
     {
       "id": "NV17",
       "name": "Lê Hoàng Long",
+      "sdt": "0009061427",
+      "status": "Đang làm",
       "skills": [
         "Pha chế"
       ],
@@ -309,6 +343,8 @@
     {
       "id": "NV18",
       "name": "Ngô Bảo Ngọc",
+      "sdt": "0003547920",
+      "status": "Đang làm",
       "skills": [
         "Pha chế"
       ],
@@ -325,6 +361,8 @@
     {
       "id": "NV19",
       "name": "Đỗ Chính Nam",
+      "sdt": "0006280135",
+      "status": "Đang làm",
       "skills": [
         "Pha chế"
       ],
@@ -341,6 +379,8 @@
     {
       "id": "NV20",
       "name": "Trần Mai Anh",
+      "sdt": "0001935846",
+      "status": "Đang làm",
       "skills": [
         "Thu ngân"
       ],
@@ -361,6 +401,8 @@
     {
       "id": "NV21",
       "name": "Vũ Bảo Hân",
+      "sdt": "0005724019",
+      "status": "Đang làm",
       "skills": [
         "Thu ngân"
       ],
@@ -377,6 +419,8 @@
     {
       "id": "NV22",
       "name": "Lê Việt Anh",
+      "sdt": "0008391752",
+      "status": "Đang làm",
       "skills": [
         "Thu ngân"
       ],
@@ -393,6 +437,8 @@
     {
       "id": "NV23",
       "name": "Phan Thanh Tùng",
+      "sdt": "0004619278",
+      "status": "Đang làm",
       "skills": [
         "Thu ngân"
       ],
@@ -410,6 +456,8 @@
     {
       "id": "NV24",
       "name": "Hà Linh Đan",
+      "sdt": "0007053184",
+      "status": "Đang làm",
       "skills": [
         "Thu ngân"
       ],
@@ -421,6 +469,45 @@
           "shift": "Tối"
         }
       ],
+      "wishes": []
+    },
+    {
+      "id": "NV25",
+      "name": "Nguyễn Mai Phương",
+      "sdt": "0008814207",
+      "status": "Đã nghỉ",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "NV26",
+      "name": "Trần Quốc Khánh",
+      "sdt": "0003579064",
+      "status": "Đã nghỉ",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [],
+      "wishes": []
+    },
+    {
+      "id": "NV27",
+      "name": "Lý Bảo Châu",
+      "sdt": "0001426835",
+      "status": "Đã nghỉ",
+      "skills": [
+        "Thu ngân"
+      ],
+      "targetHours": 24,
+      "targetNights": 1,
+      "unavailable": [],
       "wishes": []
     }
   ],

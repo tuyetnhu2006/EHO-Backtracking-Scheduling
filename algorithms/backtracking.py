@@ -47,6 +47,9 @@ def _is_available(data, employee_index, day, demand_index):
     employee = data["employees"][employee_index]
     demand = data["demands"][demand_index]
 
+    if employee.get("status", "Đang làm") == "Đã nghỉ":
+        return False
+
     if demand["role"] not in employee["skills"]:
         return False
 

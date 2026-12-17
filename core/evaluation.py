@@ -68,6 +68,11 @@ def get_violations(data, cells):
         demand = item["demand"]
         day = item["day"]
 
+        if employee.get("status", "Đang làm") == "Đã nghỉ":
+            violations.append(
+                f"{employee['name']} đã nghỉ nhưng vẫn được phân công."
+            )
+
         if demand["role"] not in employee["skills"]:
             violations.append(
                 f"{employee['name']} không có kỹ năng {demand['role']}."

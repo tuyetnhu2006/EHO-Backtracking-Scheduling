@@ -58,12 +58,28 @@ def check(data):
                 f"{pair[1]} ca {pair[0]} cần đủ 7 ngày, mỗi ngày từ 0 đến 200 người.")
     require(any(any(j["counts"]) for j in data["demands"]), "Chưa có nhu cầu phân ca trong tuần.")
     ids = set()
+    phone_numbers = set()
     for e in data["employees"]:
-        fields(e, "id name skills targetHours targetNights unavailable wishes", "previousEnd")
+        fields(
+            e,
+            "id name skills targetHours targetNights unavailable wishes",
+            "previousEnd sdt status"
+        )
         code = e["id"]
         require(label(code) and label(e["name"]) and code.casefold() not in ids,
                 "Thiếu tên, mã nhân viên hoặc mã bị trùng.")
         ids.add(code.casefold())
+        if "sdt" in e:
+            phone = e["sdt"]
+            require(
+                isinstance(phone, str) and len(phone) == 10
+                and phone.isascii() and phone.isdigit() and phone not in phone_numbers,
+                f"{code} cần số điện thoại gồm 10 chữ số, không trùng."
+            )
+            phone_numbers.add(phone)
+        if "status" in e:
+            require(e["status"] in ("Đang làm", "Đã nghỉ"),
+                    f"{code} có trạng thái không hợp lệ.")
         skills = e["skills"]
         require(isinstance(skills, list) and skills and all(map(label, skills))
                 and len(set(skills)) == len(skills), f"{code} cần vị trí làm việc hợp lệ, không trùng.")

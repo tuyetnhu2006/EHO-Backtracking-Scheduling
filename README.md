@@ -12,3 +12,7 @@
 | 2 | Phạm Thị Phương Nam | 31241027015 | PNem06|
 | 3 | Trần Thị Thanh Hiền | 31241023381 | birb109 |
 | 4 | Trần Anh Tuấn | 31241025513 | AT2711|
+
+## Dữ liệu nhân viên
+
+Màn hình **Quản lý nhân viên** đọc danh sách từ `datasets/medium.json` và kiểm tra dữ liệu qua `core/data_manager.py` / `core/validate_data.py`. Tệp hiện có 27 hồ sơ mẫu, gồm số điện thoại giả lập, 24 nhân viên đang làm và 3 hồ sơ “Đã nghỉ”; đây chưa phải dữ liệu nhân sự thực của một cửa hàng. Hãy thay số giả lập bằng số thật trước khi sử dụng và cập nhật trường `employees` trong JSON để quản lý danh sách. Hồ sơ “Đã nghỉ” vẫn được giữ trong danh sách nhưng không được dùng để xếp lịch; chỉ hồ sơ này mới có thể xóa qua giao diện sau khi xác nhận.
