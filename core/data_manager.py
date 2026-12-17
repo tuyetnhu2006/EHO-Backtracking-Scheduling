@@ -135,7 +135,7 @@ def _workbook(document, names):
         raise ValueError("Không đọc được Excel. Hãy mở tệp mẫu và lưu lại dạng .xlsx.") from exc
 
 
-def read_excel(document, *, section="all", current=None):
+def read_excel(document, *, section="all", current=None, excluded_shifts=()):
     groups = {"staff": {"Nhân viên", "Đăng ký"}, "shifts": {"Ca làm việc", "Nhu cầu"}}
     if section != "all" and (section not in groups or current is None):
         raise ValueError("Hãy chọn phần dữ liệu cần nhập.")
@@ -171,6 +171,8 @@ def read_excel(document, *, section="all", current=None):
             if not key:
                 raise ValueError(f"Đăng ký, D{n} cần chọn Báo vắng hoặc Nguyện vọng.")
             item = {"day": _integer(day, f"Đăng ký, C{n}")}
+            if section == "staff" and shift.casefold() in excluded_shifts:
+                continue
             if shift:
                 item["shift"] = shift
             employees[code][key].append(item)
@@ -189,11 +191,11 @@ def read_excel(document, *, section="all", current=None):
     return data
 
 
-def parse_data(document, *, section="all", current=None):
+def parse_data(document, *, section="all", current=None, excluded_shifts=()):
     if len(document) > MAX_BYTES:
         raise ValueError("Tệp vượt quá 1 MB.")
     if document.startswith(b"PK"):
-        return read_excel(document, section=section, current=current)
+        return read_excel(document, section=section, current=current, excluded_shifts=excluded_shifts)
     if section != "all":
         raise ValueError("Nhập riêng từng phần cần dùng tệp Excel mẫu.")
     return validate_data(document)
