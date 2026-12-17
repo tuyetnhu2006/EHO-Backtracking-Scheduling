@@ -1,586 +1,428 @@
+import json
+from pathlib import Path
 
-from copy import deepcopy
-
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QDate
+from PyQt6.QtGui import QColor, QBrush
 from PyQt6.QtWidgets import (
-    QWidget,
-    QVBoxLayout,
-    QHBoxLayout,
-    QLabel,
-    QPushButton,
-    QTableWidget,
-    QTableWidgetItem,
-    QHeaderView,
-    QFrame,
-    QDialog,
-    QFormLayout,
-    QLineEdit,
-    QSpinBox,
-    QCheckBox,
-    QMessageBox,
-    QFileDialog,
-    QAbstractItemView
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QFrame, QAbstractItemView,
+    QLineEdit, QComboBox, QTableWidget, QTableWidgetItem, QHeaderView,
+    QMessageBox, QDialog, QDialogButtonBox, QFormLayout, QDateEdit
 )
 
 
-class ShiftDialog(QDialog):
+class AddShiftDialog(QDialog):
+    """Dialog for assigning one employee to a shift on a selected date."""
 
-    def __init__(self, parent=None, shift=None):
+    def __init__(self, parent, employees, selected_date):
         super().__init__(parent)
-
-        self.setWindowTitle("Thông tin ca làm việc")
-        self.setMinimumWidth(380)
+        self.setWindowTitle("Thêm ca làm")
+        self.setMinimumWidth(390)
 
         layout = QVBoxLayout(self)
         form = QFormLayout()
 
-        self.name_input = QLineEdit()
-        self.name_input.setPlaceholderText("Ví dụ: Ca sáng")
+        self.date_input = QDateEdit(selected_date)
+        self.date_input.setCalendarPopup(True)
+        self.date_input.setDisplayFormat("dd/MM/yyyy")
 
-        self.start_input = QSpinBox()
-        self.start_input.setRange(0, 23)
-        self.start_input.setSuffix(" giờ")
+        self.shift_input = QComboBox()
+        self.shift_input.addItems(["Sáng", "Chiều"])
 
-        self.hours_input = QSpinBox()
-        self.hours_input.setRange(1, 24)
-        self.hours_input.setSuffix(" giờ")
+        self.employee_input = QComboBox()
+        for name, role in employees:
+            self.employee_input.addItem(f"{name} — {role}", name)
 
-        self.night_input = QCheckBox("Đây là ca tối")
-
-        form.addRow("Tên ca:", self.name_input)
-        form.addRow("Giờ bắt đầu:", self.start_input)
-        form.addRow("Thời lượng:", self.hours_input)
-        form.addRow("", self.night_input)
-
+        form.addRow("Ngày:", self.date_input)
+        form.addRow("Ca làm:", self.shift_input)
+        form.addRow("Nhân viên:", self.employee_input)
         layout.addLayout(form)
 
-        button_layout = QHBoxLayout()
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Save
+            | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
 
-        self.save_button = QPushButton("Lưu")
-        self.cancel_button = QPushButton("Hủy")
-
-        self.save_button.clicked.connect(self.accept)
-        self.cancel_button.clicked.connect(self.reject)
-
-        button_layout.addStretch()
-        button_layout.addWidget(self.cancel_button)
-        button_layout.addWidget(self.save_button)
-
-        layout.addLayout(button_layout)
-
-        if shift is not None:
-            self.name_input.setText(shift["name"])
-            self.start_input.setValue(shift["startHour"])
-            self.hours_input.setValue(shift["hours"])
-            self.night_input.setChecked(shift["night"])
-
-        self.setStyleSheet("""
-            QDialog {
-                background-color: #EEF2F7;
-            }
-
-            QLabel {
-                color: #1F1D5A;
-                background: transparent;
-            }
-
-            QLineEdit, QSpinBox {
-                background: white;
-                color: #333333;
-                border: 1px solid #DADADA;
-                border-radius: 6px;
-                padding: 7px;
-                min-height: 25px;
-            }
-
-            QPushButton {
-                background: #2E7DDB;
-                color: white;
-                border: none;
-                border-radius: 6px;
-                padding: 8px 18px;
-                font-weight: bold;
-            }
-
-            QPushButton:hover {
-                background: #2367BC;
-            }
-        """)
-
-    def get_shift(self):
-        return {
-            "name": self.name_input.text().strip(),
-            "startHour": self.start_input.value(),
-            "hours": self.hours_input.value(),
-            "night": self.night_input.isChecked()
-        }
+    def values(self):
+        return (
+            self.date_input.date(),
+            self.shift_input.currentText(),
+            self.employee_input.currentData(),
+        )
 
 
 class ShiftManagementPage(QWidget):
+    """Weekly employee-by-day shift calendar matching the Shift Management mockup."""
+
+    SCHEDULE_FILE = (
+        Path(__file__).resolve().parents[1] / "datasets" / "schedules.json"
+    )
+
+    # Keep this list consistent with the current demo employee list in schedule_view.py.
+    EMPLOYEES = [
+        ("Trần Hoài An", "Pha chế"),
+        ("Nguyễn Kim Anh", "Thu ngân"),
+        ("Trần Anh Tú", "Phục vụ"),
+        ("Nguyễn Như Ý", "Pha chế"),
+        ("Bùi Anh Vũ", "Thu ngân"),
+        ("Ngô Tuyết Nhi", "Pha chế"),
+    ]
+
+    SHIFTS = ("Sáng", "Chiều")
+    SHIFT_TIMES = {
+        "Sáng": "07:00–15:00",
+        "Chiều": "15:00–22:00",
+    }
+    REQUIRED_PER_DAY = 4
 
     def __init__(self):
         super().__init__()
+        self.schedules, self.published_weeks = self._load_schedules()
+        self.selected_date = QDate.currentDate()
+        self._build_ui()
+        self._refresh_calendar()
 
-        self.data = {
-            "startDate": "2026-12-21",
-            "minRestHours": 8,
-            "department": "",
-            "employees": [],
-            "shifts": [],
-            "demands": []
+    def _load_schedules(self):
+        try:
+            if self.SCHEDULE_FILE.exists():
+                with self.SCHEDULE_FILE.open("r", encoding="utf-8") as file:
+                    payload = json.load(file)
+                if isinstance(payload, dict):
+                    schedules = payload.get("schedules", {})
+                    published = payload.get("published_weeks", [])
+                    if isinstance(schedules, dict):
+                        return schedules, set(published)
+        except (OSError, json.JSONDecodeError) as error:
+            QMessageBox.warning(
+                self, "Không thể đọc lịch", f"Không đọc được dữ liệu lịch:\n{error}"
+            )
+        return {}, set()
+
+    def _save_schedules(self):
+        payload = {
+            "schedules": self.schedules,
+            "published_weeks": sorted(self.published_weeks),
         }
+        try:
+            self.SCHEDULE_FILE.parent.mkdir(parents=True, exist_ok=True)
+            temporary_file = self.SCHEDULE_FILE.with_suffix(".tmp")
+            with temporary_file.open("w", encoding="utf-8") as file:
+                json.dump(payload, file, ensure_ascii=False, indent=2)
+            temporary_file.replace(self.SCHEDULE_FILE)
+            return True
+        except OSError as error:
+            QMessageBox.critical(
+                self, "Không thể lưu lịch", f"Không thể lưu dữ liệu:\n{error}"
+            )
+            return False
 
-        self.setup_ui()
-        self.setup_style()
-        self.refresh_table()
-
-    def setup_ui(self):
-        main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(25, 20, 25, 20)
-        main_layout.setSpacing(15)
-
-        # Tiêu đề.
-        header_layout = QHBoxLayout()
-
-        title = QLabel("Quản lý ca làm việc")
-        title.setObjectName("PageTitle")
-
-        header_layout.addWidget(title)
-        header_layout.addStretch()
-
-        self.add_button = QPushButton("+ Thêm ca")
-        self.add_button.setMinimumHeight(42)
-        self.add_button.clicked.connect(self.add_shift)
-
-        header_layout.addWidget(self.add_button)
-        main_layout.addLayout(header_layout)
-
-        # Mô tả.
-        description = QLabel(
-            "Quản lý thời gian bắt đầu, thời lượng và loại ca làm việc."
-        )
-        description.setStyleSheet(
-            "color: #64748B; font-size: 14px; background: transparent;"
-        )
-        main_layout.addWidget(description)
-
-        # Thanh thao tác.
-        toolbar = QHBoxLayout()
-
-        self.search_input = QLineEdit()
-        self.search_input.setPlaceholderText("Tìm kiếm ca làm việc...")
-        self.search_input.setMinimumHeight(40)
-        self.search_input.textChanged.connect(self.refresh_table)
-
-        self.type_filter = QLineEdit()
-        self.type_filter.setPlaceholderText(
-            "Lọc: nhập 'Ca tối' hoặc 'Ca thường'"
-        )
-        self.type_filter.setMinimumHeight(40)
-        self.type_filter.textChanged.connect(self.refresh_table)
-
-        toolbar.addWidget(self.search_input, 2)
-        toolbar.addWidget(self.type_filter, 1)
-
-        main_layout.addLayout(toolbar)
-
-        # Bảng ca làm việc.
-        table_frame = QFrame()
-        table_frame.setObjectName("TableFrame")
-
-        table_layout = QVBoxLayout(table_frame)
-        table_layout.setContentsMargins(10, 10, 10, 10)
-
-        self.table = QTableWidget()
-        self.table.setColumnCount(5)
-
-        self.table.setHorizontalHeaderLabels([
-            "Tên ca",
-            "Giờ bắt đầu",
-            "Thời lượng",
-            "Loại ca",
-            "Thao tác"
-        ])
-
-        self.table.verticalHeader().hide()
-        self.table.horizontalHeader().setSectionResizeMode(
-            QHeaderView.ResizeMode.Stretch
-        )
-        self.table.verticalHeader().setDefaultSectionSize(55)
-
-        self.table.setSelectionBehavior(
-            QAbstractItemView.SelectionBehavior.SelectRows
-        )
-        self.table.setSelectionMode(
-            QAbstractItemView.SelectionMode.SingleSelection
-        )
-        self.table.setEditTriggers(
-            QAbstractItemView.EditTrigger.NoEditTriggers
-        )
-
-        table_layout.addWidget(self.table)
-        main_layout.addWidget(table_frame)
-
-        # Thống kê.
-        self.summary_label = QLabel("Tổng số ca: 0")
-        self.summary_label.setObjectName("SummaryLabel")
-        main_layout.addWidget(self.summary_label)
-
-        # Nút nhập và xuất dữ liệu.
-        file_layout = QHBoxLayout()
-
-        self.import_button = QPushButton("Nhập dữ liệu JSON")
-        self.export_button = QPushButton("Xuất dữ liệu JSON")
-
-        self.import_button.clicked.connect(self.import_data)
-        self.export_button.clicked.connect(self.export_data)
-
-        file_layout.addWidget(self.import_button)
-        file_layout.addWidget(self.export_button)
-        file_layout.addStretch()
-
-        main_layout.addLayout(file_layout)
-
-    def setup_style(self):
+    def _build_ui(self):
         self.setStyleSheet("""
-            QWidget {
-                background-color: #EEF2F7;
-            }
-
-            QLabel {
-                background: transparent;
-            }
-
-            #PageTitle {
-                color: #1F1D5A;
-                font-size: 30px;
-                font-weight: bold;
-            }
-
-            #TableFrame {
-                background: white;
-                border-radius: 12px;
-            }
-
-            QLineEdit {
-                background: white;
-                color: #333333;
-                border: 1px solid #DADADA;
-                border-radius: 8px;
-                padding-left: 10px;
-            }
-
-            QTableWidget {
-                background: white;
-                color: #333333;
-                border: none;
-                gridline-color: #E5E7EB;
-            }
-
-            QHeaderView::section {
-                background: #F8FAFC;
-                color: #1F1D5A;
-                font-weight: bold;
-                border: none;
-                border-bottom: 1px solid #E5E7EB;
-                padding: 12px;
-            }
-
-            QTableWidget::item {
-                padding: 8px;
-            }
-
-            QTableWidget::item:selected {
-                background: #DBEAFE;
-                color: #1F1D5A;
-            }
-
+            QWidget { background: #EEF2F7; color: #1F1D5A; }
+            QLabel { background: transparent; }
+            QFrame#CalendarCard { background: white; border-radius: 14px; }
+            QLabel#PageTitle { color: #1F1D5A; font-size: 29px; font-weight: bold; }
+            QLabel#SubTitle { color: #748094; font-size: 13px; }
             QPushButton {
-                background: #2E7DDB;
-                color: white;
-                border: none;
-                border-radius: 7px;
-                padding: 8px 12px;
-                font-weight: bold;
+                background: white; color: #1F1D5A; border: 1px solid #E1E7EF;
+                border-radius: 9px; padding: 10px 14px; font-weight: bold;
             }
-
-            QPushButton:hover {
-                background: #2367BC;
+            QPushButton:hover { background: #E8F1FC; }
+            QPushButton#PrimaryButton {
+                background: #2E7DDB; color: white; border: none;
             }
-
-            #SummaryLabel {
-                color: #1F1D5A;
-                font-size: 15px;
-                font-weight: bold;
+            QPushButton#PrimaryButton:hover { background: #2367BC; }
+            QLineEdit, QComboBox {
+                background: white; color: #333333; border: 1px solid #DCE2EA;
+                border-radius: 9px; padding: 9px 12px; min-height: 24px;
+            }
+            QComboBox QAbstractItemView {
+                background: white; color: #333333;
+                selection-background-color: #DBEAFE; selection-color: #1F1D5A;
+            }
+            QTableWidget {
+                background: white; color: #1F1D5A; border: none;
+                gridline-color: #E8ECF2; selection-background-color: #EEF4FC;
+                selection-color: #1F1D5A;
+            }
+            QHeaderView::section {
+                background: white; color: #1F1D5A; font-weight: bold;
+                border: none; border-bottom: 1px solid #E5EAF0; padding: 10px 4px;
             }
         """)
 
-    def set_data(self, data):
-        """
-        Nhận dữ liệu chung từ chương trình.
-        Không làm mất employees và demands khi cập nhật shifts.
-        """
-        if not isinstance(data, dict):
-            raise ValueError("Dữ liệu phải là dictionary.")
+        root = QVBoxLayout(self)
+        root.setContentsMargins(22, 18, 22, 18)
+        root.setSpacing(13)
 
-        self.data = deepcopy(data)
-        self.data.setdefault("shifts", [])
-        self.refresh_table()
+        # Page title and primary action.
+        header = QHBoxLayout()
+        title_block = QVBoxLayout()
+        title = QLabel("▦  Shift Management")
+        title.setObjectName("PageTitle")
+        subtitle = QLabel("Xếp ca làm và theo dõi số người trong từng ca theo tuần")
+        subtitle.setObjectName("SubTitle")
+        title_block.addWidget(title)
+        title_block.addWidget(subtitle)
+        header.addLayout(title_block)
+        header.addStretch()
 
-    def get_data(self):
-        """
-        Trả về dữ liệu hiện tại sau khi chỉnh sửa.
-        """
-        return deepcopy(self.data)
+        self.add_button = QPushButton("+ Thêm ca làm")
+        self.add_button.setObjectName("PrimaryButton")
+        self.add_button.clicked.connect(self._add_assignment)
+        header.addWidget(self.add_button)
+        root.addLayout(header)
 
-    def refresh_table(self):
-        keyword = self.search_input.text().strip().lower()
-        filter_text = self.type_filter.text().strip().lower()
+        # Week navigation and filters.
+        controls = QHBoxLayout()
+        self.previous_button = QPushButton("‹")
+        self.previous_button.setFixedWidth(48)
+        self.previous_button.clicked.connect(lambda: self._move_week(-7))
+        self.week_label = QLabel()
+        self.week_label.setMinimumWidth(220)
+        self.week_label.setStyleSheet("font-size: 16px; font-weight: bold;")
+        self.next_button = QPushButton("›")
+        self.next_button.setFixedWidth(48)
+        self.next_button.clicked.connect(lambda: self._move_week(7))
+        self.today_button = QPushButton("Tuần này")
+        self.today_button.clicked.connect(self._go_to_current_week)
 
-        shifts = self.data.get("shifts", [])
-        filtered = []
+        self.search_input = QLineEdit()
+        self.search_input.setPlaceholderText("Tìm nhân viên...")
+        self.search_input.textChanged.connect(self._refresh_calendar)
+        self.position_filter = QComboBox()
+        self.position_filter.addItems(["Tất cả vị trí", "Pha chế", "Thu ngân", "Phục vụ"])
+        self.position_filter.currentIndexChanged.connect(self._refresh_calendar)
+        self.shift_filter = QComboBox()
+        self.shift_filter.addItems(["Tất cả ca", "Sáng", "Chiều", "Nghỉ"])
+        self.shift_filter.currentIndexChanged.connect(self._refresh_calendar)
 
-        for index, shift in enumerate(shifts):
-            name = shift["name"].lower()
+        controls.addWidget(self.previous_button)
+        controls.addWidget(self.week_label)
+        controls.addWidget(self.next_button)
+        controls.addWidget(self.today_button)
+        controls.addSpacing(12)
+        controls.addWidget(self.search_input, 2)
+        controls.addWidget(self.position_filter, 1)
+        controls.addWidget(self.shift_filter, 1)
+        root.addLayout(controls)
 
-            if keyword and keyword not in name:
-                continue
+        # Main calendar card.
+        card = QFrame()
+        card.setObjectName("CalendarCard")
+        card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(18, 14, 18, 14)
+        card_layout.setSpacing(8)
 
-            shift_type = "ca tối" if shift["night"] else "ca thường"
+        card_header = QHBoxLayout()
+        calendar_title = QLabel("Lịch ca tuần")
+        calendar_title.setStyleSheet("font-size: 18px; font-weight: bold;")
+        card_header.addWidget(calendar_title)
+        card_header.addStretch()
+        card_header.addWidget(self._legend("Dưới 4 người", "#FCE7E7", "#B94242"))
+        card_header.addWidget(self._legend("Nghỉ", "#F1F3F6", "#7B8493"))
+        card_header.addWidget(self._legend("Chiều 15:00–22:00", "#FDE8C8", "#A45D12"))
+        card_header.addWidget(self._legend("Sáng 07:00–15:00", "#DDF0FC", "#2876A8"))
+        card_layout.addLayout(card_header)
 
-            if filter_text and filter_text not in shift_type:
-                continue
-
-            filtered.append((index, shift))
-
-        self.table.setRowCount(len(filtered))
-
-        for row, item in enumerate(filtered):
-            original_index, shift = item
-
-            values = [
-                shift["name"],
-                f"{shift['startHour']:02d}:00",
-                f"{shift['hours']} giờ",
-                "Ca tối" if shift["night"] else "Ca thường"
-            ]
-
-            for column, value in enumerate(values):
-                cell = QTableWidgetItem(value)
-                cell.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                self.table.setItem(row, column, cell)
-
-            action_widget = QWidget()
-            action_layout = QHBoxLayout(action_widget)
-            action_layout.setContentsMargins(5, 3, 5, 3)
-
-            edit_button = QPushButton("Sửa")
-            delete_button = QPushButton("Xóa")
-
-            edit_button.clicked.connect(
-                lambda checked=False, i=original_index: self.edit_shift(i)
+        self.week_table = QTableWidget()
+        self.week_table.setColumnCount(8)
+        self.week_table.setHorizontalHeaderLabels(["Nhân viên"] * 8)
+        self.week_table.verticalHeader().hide()
+        self.week_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.week_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
+        self.week_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.week_table.setShowGrid(False)
+        self.week_table.setAlternatingRowColors(False)
+        self.week_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        for column in range(1, 8):
+            self.week_table.horizontalHeader().setSectionResizeMode(
+                column, QHeaderView.ResizeMode.Stretch
             )
-            delete_button.clicked.connect(
-                lambda checked=False, i=original_index: self.delete_shift(i)
-            )
+        self.week_table.verticalHeader().setDefaultSectionSize(57)
+        self.week_table.setMinimumHeight(480)
+        card_layout.addWidget(self.week_table)
+        root.addWidget(card, 1)
 
-            action_layout.addWidget(edit_button)
-            action_layout.addWidget(delete_button)
+        self.status_label = QLabel("")
+        self.status_label.setObjectName("SubTitle")
+        root.addWidget(self.status_label)
 
-            self.table.setCellWidget(row, 4, action_widget)
+    @staticmethod
+    def _legend(text, background, foreground):
+        label = QLabel(text)
+        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        label.setStyleSheet(
+            f"background:{background}; color:{foreground}; border-radius:14px; "
+            "padding:6px 12px; font-weight:bold;"
+        )
+        return label
 
-        self.summary_label.setText(
-            f"Đang hiển thị {len(filtered)} / {len(shifts)} ca làm việc"
+    def _week_dates(self):
+        monday = self.selected_date.addDays(1 - self.selected_date.dayOfWeek())
+        return [monday.addDays(offset) for offset in range(7)]
+
+    @staticmethod
+    def _date_key(day):
+        return day.toString("yyyy-MM-dd")
+
+    def _day_assignments(self, day):
+        key = self._date_key(day)
+        return self.schedules.get(key, {"Sáng": [], "Chiều": []})
+
+    def _move_week(self, number_of_days):
+        self.selected_date = self.selected_date.addDays(number_of_days)
+        self._refresh_calendar()
+
+    def _go_to_current_week(self):
+        self.selected_date = QDate.currentDate()
+        self._refresh_calendar()
+
+    def _filtered_employees(self):
+        keyword = self.search_input.text().strip().casefold()
+        position = self.position_filter.currentText()
+        selected_shift = self.shift_filter.currentText()
+        result = []
+
+        for name, role in self.EMPLOYEES:
+            if keyword and keyword not in name.casefold():
+                continue
+            if position != "Tất cả vị trí" and role != position:
+                continue
+            if selected_shift in self.SHIFTS:
+                appears = False
+                for day in self._week_dates():
+                    if name in self._day_assignments(day).get(selected_shift, []):
+                        appears = True
+                        break
+                if not appears:
+                    continue
+            result.append((name, role))
+        return result
+
+    def _refresh_calendar(self, *_args):
+        dates = self._week_dates()
+        first_day = dates[0]
+        last_day = dates[-1]
+        self.week_label.setText(
+            f"{first_day.toString('d')} – {last_day.toString('d MMMM, yyyy')}"
         )
 
-    def add_shift(self):
-        if len(self.data.get("shifts", [])) >= 6:
-            QMessageBox.warning(
-                self,
-                "Không thể thêm",
-                "Theo cấu trúc dữ liệu hiện tại, tối đa 6 loại ca."
-            )
-            return
+        headers = ["Nhân viên"]
+        day_names = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
+        for index, day in enumerate(dates):
+            headers.append(f"{day_names[index]} · {day.toString('dd/MM')}")
+        self.week_table.setHorizontalHeaderLabels(headers)
 
-        dialog = ShiftDialog(self)
+        employees = self._filtered_employees()
+        self.week_table.setRowCount(len(employees) + 1)
 
+        visible_shift_filter = self.shift_filter.currentText()
+        for row, (name, role) in enumerate(employees):
+            name_item = QTableWidgetItem(f"{name}\n{role}")
+            name_item.setForeground(QBrush(QColor("#1F1D5A")))
+            name_item.setFont(self._bold_font(10))
+            name_item.setTextAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
+            self.week_table.setItem(row, 0, name_item)
+
+            for column, day in enumerate(dates, start=1):
+                assignments = self._day_assignments(day)
+                assigned_shift = None
+                for shift in self.SHIFTS:
+                    if name in assignments.get(shift, []):
+                        assigned_shift = shift
+                        break
+
+                if visible_shift_filter == "Nghỉ" and assigned_shift is not None:
+                    display = "—"
+                    background = "#FFFFFF"
+                    foreground = "#A0A8B4"
+                elif assigned_shift is None:
+                    display = "Nghỉ"
+                    background = "#F1F3F6"
+                    foreground = "#7B8493"
+                else:
+                    display = f"{assigned_shift}\n{self.SHIFT_TIMES[assigned_shift]}"
+                    if assigned_shift == "Sáng":
+                        background, foreground = "#DDF0FC", "#2876A8"
+                    else:
+                        background, foreground = "#FDE8C8", "#A45D12"
+
+                item = QTableWidgetItem(display)
+                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                item.setBackground(QBrush(QColor(background)))
+                item.setForeground(QBrush(QColor(foreground)))
+                item.setFont(self._bold_font(9))
+                self.week_table.setItem(row, column, item)
+
+        # Daily totals use the complete schedule, not the filtered employee rows.
+        footer_row = len(employees)
+        footer_title = QTableWidgetItem("Tổng người mỗi ngày")
+        footer_title.setFont(self._bold_font(9))
+        self.week_table.setItem(footer_row, 0, footer_title)
+
+        total_assigned = 0
+        shortage_days = 0
+        for column, day in enumerate(dates, start=1):
+            assignments = self._day_assignments(day)
+            names = set(assignments.get("Sáng", [])) | set(assignments.get("Chiều", []))
+            count = len(names)
+            total_assigned += count
+            if count < self.REQUIRED_PER_DAY:
+                shortage_days += 1
+            item = QTableWidgetItem(f"{count} người")
+            item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            item.setFont(self._bold_font(10))
+            item.setForeground(QBrush(QColor("#B94242" if count < self.REQUIRED_PER_DAY else "#1F1D5A")))
+            if day == QDate.currentDate():
+                item.setBackground(QBrush(QColor("#EEF4FC")))
+            self.week_table.setItem(footer_row, column, item)
+
+        self.week_table.setRowHeight(footer_row, 42)
+        self.status_label.setText(
+            f"Đang hiển thị {len(employees)} nhân viên · "
+            f"{total_assigned} lượt phân công trong tuần · "
+            f"{shortage_days} ngày chưa đủ {self.REQUIRED_PER_DAY} người"
+        )
+
+    @staticmethod
+    def _bold_font(size):
+        from PyQt6.QtGui import QFont
+        font = QFont("Segoe UI", size)
+        font.setBold(True)
+        return font
+
+    def _add_assignment(self):
+        dialog = AddShiftDialog(self, self.EMPLOYEES, self.selected_date)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
 
-        shift = dialog.get_shift()
+        chosen_date, shift, employee_name = dialog.values()
+        key = self._date_key(chosen_date)
+        day_data = self.schedules.setdefault(key, {"Sáng": [], "Chiều": []})
+        day_data.setdefault("Sáng", [])
+        day_data.setdefault("Chiều", [])
 
-        if not shift["name"]:
+        if employee_name in day_data["Sáng"] or employee_name in day_data["Chiều"]:
             QMessageBox.warning(
-                self, "Dữ liệu không hợp lệ", "Tên ca không được để trống."
+                self, "Không thể phân công",
+                "Nhân viên này đã được xếp ca trong ngày đã chọn."
             )
             return
-
-        if any(
-            item["name"].lower() == shift["name"].lower()
-            for item in self.data["shifts"]
-        ):
+        if len(day_data[shift]) >= 2:
             QMessageBox.warning(
-                self, "Dữ liệu trùng", "Tên ca đã tồn tại."
+                self, "Ca đã đủ người",
+                f"Ca {shift.lower()} đã có đủ 2 nhân viên theo cấu hình hiện tại."
             )
             return
 
-        self.data["shifts"].append(shift)
-        self.refresh_table()
-
-    def edit_shift(self, index):
-        if not 0 <= index < len(self.data["shifts"]):
+        day_data[shift].append(employee_name)
+        if not self._save_schedules():
+            day_data[shift].remove(employee_name)
             return
 
-        old_shift = self.data["shifts"][index]
-        dialog = ShiftDialog(self, old_shift)
-
-        if dialog.exec() != QDialog.DialogCode.Accepted:
-            return
-
-        new_shift = dialog.get_shift()
-
-        if not new_shift["name"]:
-            QMessageBox.warning(
-                self, "Dữ liệu không hợp lệ", "Tên ca không được để trống."
-            )
-            return
-
-        for other_index, item in enumerate(self.data["shifts"]):
-            if other_index != index and item["name"].lower() == new_shift["name"].lower():
-                QMessageBox.warning(
-                    self, "Dữ liệu trùng", "Tên ca đã tồn tại."
-                )
-                return
-
-        old_name = old_shift["name"]
-        self.data["shifts"][index] = new_shift
-
-        # Cập nhật tên ca trong các nhu cầu tương ứng.
-        if old_name != new_shift["name"]:
-            for demand in self.data.get("demands", []):
-                if demand["shift"] == old_name:
-                    demand["shift"] = new_shift["name"]
-
-            for employee in self.data.get("employees", []):
-                for wish in employee.get("wishes", []):
-                    if wish.get("shift") == old_name:
-                        wish["shift"] = new_shift["name"]
-
-                for unavailable in employee.get("unavailable", []):
-                    if unavailable.get("shift") == old_name:
-                        unavailable["shift"] = new_shift["name"]
-
-        self.refresh_table()
-
-    def delete_shift(self, index):
-        if not 0 <= index < len(self.data["shifts"]):
-            return
-
-        shift = self.data["shifts"][index]
-        shift_name = shift["name"]
-
-        used = any(
-            demand["shift"] == shift_name
-            for demand in self.data.get("demands", [])
-        )
-
-        if used:
-            QMessageBox.warning(
-                self,
-                "Không thể xóa",
-                "Ca này đang được sử dụng trong nhu cầu nhân sự. "
-                "Hãy cập nhật nhu cầu trước khi xóa."
-            )
-            return
-
-        answer = QMessageBox.question(
-            self,
-            "Xác nhận xóa",
-            f"Bạn có chắc muốn xóa ca '{shift_name}'?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
-        )
-
-        if answer != QMessageBox.StandardButton.Yes:
-            return
-
-        del self.data["shifts"][index]
-
-        for employee in self.data.get("employees", []):
-            employee["wishes"] = [
-                wish for wish in employee.get("wishes", [])
-                if wish.get("shift") != shift_name
-            ]
-
-            employee["unavailable"] = [
-                item for item in employee.get("unavailable", [])
-                if item.get("shift") != shift_name
-            ]
-
-        self.refresh_table()
-
-    def import_data(self):
-        file_path, _ = QFileDialog.getOpenFileName(
-            self,
-            "Chọn tệp dữ liệu JSON",
-            "",
-            "JSON Files (*.json)"
-        )
-
-        if not file_path:
-            return
-
-        try:
-            import json
-
-            with open(file_path, "r", encoding="utf-8") as file:
-                imported = json.load(file)
-
-            if not isinstance(imported, dict) or not isinstance(
-                imported.get("shifts"), list
-            ):
-                raise ValueError("Tệp JSON không có danh sách shifts hợp lệ.")
-
-            self.data = imported
-            self.data.setdefault("employees", [])
-            self.data.setdefault("demands", [])
-            self.refresh_table()
-
-            QMessageBox.information(
-                self, "Thành công", "Đã nhập dữ liệu thành công."
-            )
-
-        except (OSError, ValueError, TypeError) as error:
-            QMessageBox.critical(
-                self, "Lỗi nhập dữ liệu", str(error)
-            )
-
-    def export_data(self):
-        file_path, _ = QFileDialog.getSaveFileName(
-            self,
-            "Lưu dữ liệu JSON",
-            "schedule_data.json",
-            "JSON Files (*.json)"
-        )
-
-        if not file_path:
-            return
-
-        try:
-            import json
-
-            with open(file_path, "w", encoding="utf-8") as file:
-                json.dump(
-                    self.data,
-                    file,
-                    ensure_ascii=False,
-                    indent=4
-                )
-
-            QMessageBox.information(
-                self, "Thành công", "Đã xuất dữ liệu thành công."
-            )
-
-        except OSError as error:
-            QMessageBox.critical(
-                self, "Lỗi xuất dữ liệu", str(error)
-            )
+        self.selected_date = chosen_date
+        self._refresh_calendar()
+        QMessageBox.information(self, "Đã cập nhật", "Đã thêm nhân viên vào ca làm và lưu lịch.")
