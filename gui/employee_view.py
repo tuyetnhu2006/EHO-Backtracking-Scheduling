@@ -160,7 +160,7 @@ class EmployeePage(QWidget):
             }
         """)
 
-        employees = [
+        self.employees = [
             ["NV001", "Trần Hoài An", "012345678", "Pha chế", "Đang làm"],
             ["NV002", "Nguyễn Kim Anh", "098765432", "Thu ngân", "Đang làm"],
             ["NV003", "Trần Anh Tú", "090123456", "Phục vụ", "Đã nghỉ"],
@@ -169,13 +169,17 @@ class EmployeePage(QWidget):
             ["NV006", "Ngô Tuyết Nhi", "093333333", "Pha chế", "Đang làm"]
         ]
 
-        self.table.setRowCount(len(employees))
+        self.table.setRowCount(len(self.employees))
 
-        for row, employee in enumerate(employees):
+        for row, employee in enumerate(self.employees):
             for col, value in enumerate(employee):
                 item = QTableWidgetItem(value)
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.table.setItem(row, col, item)
+
+        self.search.textChanged.connect(self._filter_employees)
+        self.position_filter.currentTextChanged.connect(self._filter_employees)
+        self.status_filter.currentTextChanged.connect(self._filter_employees)
 
         detail = QFrame()
         detail.setMaximumWidth(350)
@@ -246,3 +250,27 @@ class EmployeePage(QWidget):
         content_layout.addWidget(detail, 1)
 
         main_layout.addLayout(content_layout)
+
+    def _filter_employees(self):
+        search_text = self.search.text().strip().casefold()
+        selected_position = self.position_filter.currentText()
+        selected_status = self.status_filter.currentText()
+
+        for row, employee in enumerate(self.employees):
+            matches_search = (
+                not search_text
+                or search_text in employee[0].casefold()
+                or search_text in employee[1].casefold()
+            )
+            matches_position = (
+                selected_position == "Tất cả vị trí"
+                or employee[3] == selected_position
+            )
+            matches_status = (
+                selected_status == "Tất cả trạng thái"
+                or employee[4] == selected_status
+            )
+            self.table.setRowHidden(
+                row,
+                not (matches_search and matches_position and matches_status)
+            )
