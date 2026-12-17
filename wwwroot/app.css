@@ -16,6 +16,14 @@ body {
   color: #111c47;
   background: #eff3ff;
 }
+body:not(:has(> aside)) {
+  display: block;
+  background: #eef2f7;
+}
+body:not(:has(> aside)) main {
+  max-width: none;
+  padding: 20px;
+}
 aside {
   background: linear-gradient(165deg,#1e295e,#20265a 60%,#232758);
   color: white;

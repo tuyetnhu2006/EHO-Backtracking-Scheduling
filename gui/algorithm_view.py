@@ -104,7 +104,8 @@ def run_search(data, options, stop):
 
 
 class Session:
-    def __init__(self):
+    def __init__(self, *, embedded=False):
+        self.embedded = embedded
         self.last = monotonic()
         self.lock = Lock()
         self.stop = Event()
@@ -475,11 +476,12 @@ def page(state, path="/", error="", values=None, invalid=None):
         </form>{alert}{planner(state, days, path == "/edit", values or {}, invalid)}</section>"""
     else:
         content = alert + files(state, version) + controls(state, version, values or {}) + results(state, version)
+    navigation = "" if state.embedded else sidebar(version)
     return f"""<!doctype html><html lang="vi"><head><meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <link rel="stylesheet" href="/app.css"><link rel="icon" href="data:,">
       <title>Thiết lập &amp; Thực thi Thuật toán</title></head>
-      <body class="{'busy' if state.running else ''}">{sidebar(version)}<main>
+      <body class="{'busy' if state.running else ''}">{navigation}<main>
       <header><i>{icon("run")}</i><div><h1>Thiết lập &amp; Thực thi Thuật toán</h1>
       So sánh hiệu suất giữa Backtracking và Elephant Herding Optimization (EHO)</div></header>
       {content}</main></body></html>"""
@@ -564,7 +566,7 @@ class Web(BaseHTTPRequestHandler):
                     del sessions[key]
             if token not in sessions:
                 token = self.new_cookie = secrets.token_urlsafe(24)
-                sessions[token] = Session()
+                sessions[token] = Session(embedded=self.server.embedded)
             sessions[token].last = now
             return sessions[token]
 
@@ -617,11 +619,8 @@ class Web(BaseHTTPRequestHandler):
                     return self.reply(page(state, error="Dữ liệu đã thay đổi. Kiểm tra lại tuần làm việc."), code=409)
                 if path == "/desktop":
                     key = fields.get("screen")
-                    if not DESKTOP or key not in PAGES or key == "run":
+                    if state.embedded or not DESKTOP or key not in PAGES or key == "run":
                         return self.send_error(404)
-                    if hasattr(self.server, "open_screen"):
-                        self.server.open_screen(PAGES[key][0])
-                        return self.reply("", code=204)
                     if state.desktop is not None and state.desktop.poll() is None:
                         return self.reply(page(state, error="Cửa sổ quản lý đang mở. Hãy chuyển sang cửa sổ đó."), code=409)
                     state.desktop = subprocess.Popen(
@@ -672,6 +671,7 @@ class Web(BaseHTTPRequestHandler):
 class LocalServer(ThreadingHTTPServer):
     # On Windows, SO_REUSEADDR can direct requests to an older copy of the app.
     allow_reuse_address = False
+    embedded = False
 
 
 if __name__ == "__main__":
