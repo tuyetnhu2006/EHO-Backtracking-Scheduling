@@ -1,0 +1,110 @@
+"""Optional desktop host for the local planner and the team's PyQt6 pages."""
+from pathlib import Path
+from threading import Thread
+
+from PyQt6.QtCore import QObject, Qt, QUrl, pyqtSignal
+from PyQt6.QtGui import QFont
+from PyQt6.QtWebEngineWidgets import QWebEngineView
+from PyQt6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QPushButton,
+                             QStackedWidget, QVBoxLayout, QWidget)
+
+from main import MainWindow
+
+
+class WindowBar(QWidget):
+    def __init__(self, host, back):
+        super().__init__()
+        self.setFixedHeight(40)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        self.setStyleSheet("""
+            QPushButton { background: transparent; border: none; color: white; font-size: 21px; }
+            QPushButton:hover { background: #35477d; }
+            QPushButton#close:hover { background: #bf2445; }
+        """)
+        for glyph, title, command in (
+            ("‹", "Quay lại", back), ("−", "Thu nhỏ", host.showMinimized),
+            ("□", "Phóng to hoặc khôi phục", self.toggle), ("×", "Đóng", host.close)
+        ):
+            button = QPushButton(glyph)
+            button.setToolTip(title)
+            button.setAccessibleName(title)
+            button.setFixedSize(60, 40)
+            button.clicked.connect(command)
+            layout.addWidget(button)
+            if glyph == "‹":
+                layout.addStretch()
+            if glyph == "×":
+                button.setObjectName("close")
+
+    def toggle(self):
+        window = self.window()
+        if window.isMaximized():
+            window.showNormal()
+        else:
+            window.showMaximized()
+
+    def mouseDoubleClickEvent(self, event):
+        self.toggle()
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.window().windowHandle().startSystemMove()
+
+
+class Navigation(QObject):
+    select = pyqtSignal(int)
+
+
+def run(server, url):
+    app = QApplication(["Coffee"])
+    app.setFont(QFont("Segoe UI", 10))
+    host = QWidget()
+    host.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
+    host.setObjectName("planner")
+    host.setStyleSheet("#planner { background: #1e285d; }")
+    host.setWindowTitle("Hệ thống xếp lịch quán cà phê")
+    host.resize(1536, 1024)
+    layout = QVBoxLayout(host)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(0)
+    stack = QStackedWidget()
+    web = QWebEngineView()
+    stack.addWidget(web)
+    team = MainWindow()
+    stack.addWidget(team)
+    nav = Navigation()
+
+    def show_screen(index):
+        team.stack.setCurrentIndex(index)
+        stack.setCurrentWidget(team)
+
+    def back():
+        if stack.currentWidget() is team:
+            stack.setCurrentWidget(web)
+        elif web.url().path() in ("/edit", "/preview", "/save"):
+            web.setUrl(QUrl(url))
+
+    def save(download):
+        target, _ = QFileDialog.getSaveFileName(host, "Lưu tệp", download.suggestedFileName())
+        if target:
+            path = Path(target)
+            download.setDownloadDirectory(str(path.parent))
+            download.setDownloadFileName(path.name)
+            download.accept()
+        else:
+            download.cancel()
+
+    nav.select.connect(show_screen)
+    server.open_screen = nav.select.emit
+    layout.addWidget(WindowBar(host, back))
+    layout.addWidget(stack)
+    web.page().profile().downloadRequested.connect(save)
+    Thread(target=server.serve_forever, daemon=True).start()
+    web.setUrl(QUrl(url))
+    host.showMaximized()
+    try:
+        return app.exec()
+    finally:
+        server.shutdown()

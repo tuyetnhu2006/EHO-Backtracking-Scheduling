@@ -8,6 +8,8 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import json
+from importlib.util import find_spec
+import subprocess
 from multiprocessing import get_context
 import os
 import secrets
@@ -107,9 +109,16 @@ class Session:
         self.lock = Lock()
         self.stop = Event()
         self.running = False
+        self.desktop = None
         self.clear()
+        if "medium.json" in SAMPLES:
+            try:
+                self.replace(parse_data(SAMPLES["medium.json"].read_bytes()), "medium.json")
+            except (ValueError, OSError):
+                self.notice = "Không thể đọc medium.json. Hãy chọn tệp khác."
 
     def clear(self):
+        self.logging = False
         self.selected = BT
         self.options = {a: settings({}, a) for a in (BT, EHO)}
         self.replace(None, "")
@@ -117,6 +126,7 @@ class Session:
     def replace(self, data, name):
         if data is not None:
             check(data)
+        self.stop.clear()
         self.data, self.name = data, name
         self.results = {}
         self.notice = ""
@@ -135,6 +145,7 @@ class Session:
             options[name] = settings(fields, name)
         self.selected = algo
         self.options.update(options)
+        self.logging = "log" in fields
         self.results = {}
         self.notice = ""
         self.running = True
@@ -166,6 +177,9 @@ class Session:
                 with self.lock:
                     if self.stop.is_set():
                         break
+                    if self.logging:
+                        result["log"] = ({"fitness_by_round": run.history} if algo == EHO else
+                                         {k: result[k] for k in ("states", "backtracks", "pruned", "assignments_tried")})
                     self.results[algo] = dict(result, parameters=args)
         except ValueError as exc:
             notice = str(exc)
@@ -234,52 +248,85 @@ def planner(state, days, edit, values, invalid):
       </form>'''
 
 
-def files(state, version):
-    data = state.data
-    disabled = "" if data else "disabled"
-    details = "Chọn dữ liệu mẫu hoặc nhập tệp Excel, JSON"
-    if data:
-        count = sum(sum(job["counts"]) for job in data["demands"])
-        details = f'{len(data["employees"])} nhân viên · 7 ngày · {count} lượt làm việc'
-    choices = "".join(
-        f'<option {"selected" if n == state.name else ""}>{n}</option>'
-        for n in ("medium.json", "small.json", "large.json") if n in SAMPLES
-    )
-    actions = f'''<a class="btn" href="/preview">Xem trước dữ liệu</a>
-        <button type="button" class="link" popovertarget="reset">Xóa dữ liệu</button>
-        <form id="reset" popover method="post" action="/clear">{version}
-          <h3>Xóa dữ liệu trong phiên này?</h3><p>Tệp trên máy vẫn được giữ nguyên.</p>
-          <button type="button" popovertarget="reset">Hủy</button> <button class="danger">Xác nhận xóa</button>
-        </form>''' if data else ""
-    return f'''<section id="input"><h2><i>1</i>Dữ liệu đầu vào</h2>
-      <div class="bar"><div class="source">{icon("data")}<div><b>{escape(state.name or "Chưa chọn dữ liệu")}</b>
-      <small>{details}</small></div></div>
-      <form method="post" action="/sample">{version}<select name="sample" aria-label="Dữ liệu mẫu">{choices}</select>
-      <button>Dùng mẫu</button></form>
-      <button popovertarget="upload">{'Đổi tệp' if data else 'Nhập tệp'}</button>
-      {actions}</div>
-      <form id="upload" popover action="/import" method="post" enctype="multipart/form-data">{version}
-      <h3>Nhập dữ liệu</h3><label>Phần cần nhập<select name="section">
-      <option value="all">Toàn bộ dữ liệu</option><option value="staff" {disabled}>Nhân viên và đăng ký</option>
-      <option value="shifts" {disabled}>Ca làm việc và nhu cầu</option></select></label>
-      <label>Tệp Excel hoặc JSON (tối đa 1 MB)<input type="file" name="file" accept=".xlsx,.json" required></label>
-      <div class="bar"><a href="/template">Tải mẫu Excel</a><button type="button" popovertarget="upload">Hủy</button>
-      <button class="primary">Nhập dữ liệu</button></div></form></section>'''
-
-
 PATHS = {
-    "cup": "M3 8h14v6a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6ZM17 9h2a3 3 0 0 1 0 6h-2M7 2v2m4-2v2m4-2v2",
-    "data": "M3 6a9 3.5 0 1 0 18 0 9 3.5 0 1 0-18 0v12a9 3.5 0 0 0 18 0V6M3 12a9 3.5 0 0 0 18 0",
-    "settings": "M3 6h6m4 0h8M3 18h10m4 0h4M3 12h2m4 0h12M9 4h4v4H9zM5 10h4v4H5zM13 16h4v4h-4z",
-    "run": "M6 3l14 9-14 9Z",
-    "results": "M3 3v18h18M8 16v-5m5 5V5m5 11V8",
-    BT: "M10 2h4v4h-4zM12 6v4m-8 5v-5h16v5M12 10v5M2 16h4v4H2zM10 16h4v4h-4zM18 16h4v4h-4z",
-    EHO: "M2 15V9Q2 4 8 5h5Q19 2 21 9v7q0 4-3 3l-1-2m-1-5v7h-3l-1-5H8l-1 5H4V9m10-4q-6 0-3 6t6-2M19 10v.3",
+    "home": "M1 11 12 2l11 9-2 2-2-2v10h-5v-7h-4v7H5V11l-2 2Z",
+    "users": "M8 3a4 4 0 1 0 .01 0M1 20v-3q0-5 7-5t7 5v3ZM15 4a3.5 3.5 0 1 1 0 7q3-3 0-7M16 12q7 0 7 5v3h-6v-3q0-3-1-5",
+    "calendar": "M4 4h16v17H4zM4 9h16M8 2v4m8-4v4M8 13h1m3 0h1m3 0h1M8 17h1m3 0h1m3 0h1",
+    "run": "M5 2.5 22 12 5 21.5Z",
+    "list": "M4 4h16v17H4zM8 2v4m8-4v4M4 9h16M8 13h8m-8 4h8",
+    "gear": "M9 2h6l1 3 3 1 2 4-2 2 2 3-2 4-3 0-1 3H9l-1-3-3 0-2-4 2-3-2-2 2-4 3-1ZM12 8a4 4 0 1 0 .01 0",
+    "data": "M2 5a10 4 0 1 0 20 0 10 4 0 1 0-20 0M2 8q10 6 20 0v4q-10 6-20 0ZM2 14q10 6 20 0v5q-10 7-20 0Z",
+    "folder": "M1 6q0-2 2-2h6l3 3h8v2H5L1 19ZM6 10h18l-5 10H2Z",
+    "eye": "M1 12Q12-4 23 12 12 28 1 12ZM12 8a4 4 0 1 0 .01 0",
+    "tick": "M4 12l5 5L20 6",
+    "compare": "M2 8h20M12 4v16M7 20h10M5 8l-4 8q4 4 8 0ZM19 8l-4 8q4 4 8 0Z",
+    "chart": "M3 3v18h19M8 16V9m5 7V4m5 12v-5",
+    "trophy": "M6 3h12v4q0 8-6 8T6 7ZM6 5H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v5m-5 1h10",
+    "export": "M10 3H4v18h13v-5M9 11h13m-5-5 5 5-5 5",
+    "clock": "M12 2a10 10 0 1 0 .01 0M12 6v6l4 2",
+    "star": "M12 1l3 7 8 1-6 6 2 8-7-4-7 4 2-8-6-6 8-1Z",
+    "tree": "M12 4v6M5 18v-6l7-3 7 3v6m-7-8v8",
+    "elephant": "M1 21l.8-11Q2 4 8 4h5Q16 1 20 5q2 2 2 6v6q.1 2 2 0v2q-3 3-4-2l-1-5-2 1v7q0 2-4 1l-1-6H8l-2 6H3l.4-7L2 21Z",
+    "cup": "M3 10h15q0 9-7 9H9q-6 0-6-9Zm15 1q6-2 4 2-1 2-5 2M1 19q9 5 20 0M9 8C5 4 14 5 11 1M13 8q-1-2 2-4",
 }
 
 
 def icon(key):
-    return f'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="{PATHS[key]}"/></svg>'
+    solid = key in ("home", "users", "run", "data", "gear", "folder", "eye", "star", "elephant")
+    extra = ""
+    if key == "tree":
+        extra = "".join(f'<circle cx="{x}" cy="{y}" r="2.6" fill="currentColor" stroke="none"/>'
+                        for x, y in ((12, 4), (5, 12), (19, 12), (4, 20), (12, 20), (20, 20)))
+    if key == "elephant":
+        extra = '<path fill="currentColor" stroke="white" stroke-width=".45" d="M14 3q-6 2-1 8t4-4m1 4 4 2"/><circle cx="19" cy="7" r=".5" fill="white" stroke="none"/>'
+    return f'<svg class="{key}" aria-hidden="true" viewBox="0 0 24 24"><path fill-rule="evenodd" fill="{"currentColor" if solid else "none"}" stroke="{"none" if solid else "currentColor"}" d="{PATHS[key]}"/>{extra}</svg>'
+
+
+PAGES = {"home": (0, "Tổng quan"), "users": (1, "Quản lý nhân viên"),
+         "calendar": (2, "Quản lý ca làm"), "run": (None, "Thiết lập & Chạy thuật toán"),
+         "list": (3, "Lịch kết quả"), "gear": (4, "Cài đặt")}
+DESKTOP = ((ROOT / "main.py").exists() and find_spec("PyQt6") and find_spec("qtawesome"))
+
+
+def sidebar(version):
+    links = []
+    for key, (index, title) in PAGES.items():
+        if index is None:
+            links.append(f'<a class="active" href="/">{icon(key)}<span>{title}</span></a>')
+        else:
+            disabled = '' if DESKTOP else 'disabled title="Cần PyQt6 và qtawesome"'
+            links.append(f'<button name="screen" value="{key}" {disabled}>{icon(key)}{title}</button>')
+    return f"""<aside><div class="brand">☕ <b>Hệ thống xếp lịch<br>quán cà phê</b></div>
+    <form method="post" action="/desktop">{version}{"".join(links)}</form>
+    <footer>{icon("cup")}<em>“Cùng tối ưu lịch làm,<br>hiệu quả cho mọi ca!”</em></footer></aside>"""
+
+
+def files(state, version):
+    data = state.data
+    disabled = "" if data else "disabled"
+    choices = "".join(f'<option {"selected" if n == state.name else ""}>{n}</option>'
+                      for n in ("medium.json", "small.json", "large.json") if n in SAMPLES)
+    info = ""
+    if data:
+        count = sum(sum(job["counts"]) for job in data["demands"])
+        info = f'{len(data["employees"])} nhân viên • 7 ngày • {count} lượt làm'
+    status = f'<i>{icon("tick")}</i><div><b>Dữ liệu hợp lệ</b><small>Sẵn sàng chạy thuật toán</small></div>' if data else ""
+    preview = f'<a class="btn" href="/preview">{icon("eye")}Xem trước dữ liệu</a>' if data else ""
+    return f"""<section id="input" {"inert" if state.running else ""}><h2><i>1</i>Chọn dữ liệu đầu vào</h2>
+    <div class="data-row"><div class="source">{icon("data")}<div>Dataset hiện tại
+    <strong>{escape(state.name or "Chưa chọn tệp")}</strong><small>{info}</small></div>
+    <button popovertarget="upload">{icon("folder")}{"Chọn file khác" if data else "Chọn tệp"}</button></div>
+    <div class="valid">{status}{preview}</div></div>
+    <div id="upload" popover><h3>Chọn dữ liệu đầu vào</h3>
+    <form action="/sample" method="post">{version}<label>Dữ liệu mẫu<select name="sample">{choices}</select></label>
+    <button>Dùng mẫu</button></form>
+    <form action="/import" method="post" enctype="multipart/form-data">{version}
+    <label>Phần cần nhập<select name="section"><option value="all">Toàn bộ dữ liệu</option>
+    <option value="staff" {disabled}>Nhân viên và đăng ký</option>
+    <option value="shifts" {disabled}>Ca làm việc và nhu cầu</option></select></label>
+    <label>Tệp Excel hoặc JSON (tối đa 1 MB)<input type="file" name="file" accept=".xlsx,.json" required></label>
+    <div class="bar"><a href="/template">Tải mẫu Excel</a><button type="button" popovertarget="upload">Hủy</button>
+    <button class="primary">Nhập dữ liệu</button></div></form></div></section>"""
 
 
 def controls(state, version, values):
@@ -288,29 +335,38 @@ def controls(state, version, values):
         algo = BT if name == "max_states" else EHO
         value = escape(str(values.get(name, state.options[algo][name])))
         step = "any" if type(default) is float else 1
-        return f"""<label>{label}<input name="{name}" type="number" min="{low}" max="{high}"
-            step="{step}" value="{value}" placeholder="{low}-{high}" required></label>"""
+        return f'<label>{label}<input name="{name}" type="number" min="{low}" max="{high}" step="{step}" value="{value}" placeholder="{low}-{high}" required></label>'
 
-    cards = ""
-    for key, description in ((BT, "Tìm kiếm có quay lui"), (EHO, "Tối ưu hóa bầy voi")):
+    def card(key, image, description):
         checked = "checked" if key == state.selected else ""
-        cards += f'''<label class="choice" title="{'Elephant Herding Optimization' if key == EHO else description}"><input type="radio" name="algorithm" value="{key}" {checked}>
-        {icon(key)}<b>{key}</b><span>{description}</span></label>'''
+        return f"""<label class="choice"><input type="radio" id="{key}" name="algorithm" value="{key}" {checked}>
+        {icon(image)}<span><b>{key}</b>{description}</span><small>Được chọn</small></label>"""
+
     no = "selected" if values.get("first", "yes" if state.options[BT]["stop_on_first"] else "no") == "no" else ""
-    disabled = "disabled" if not state.data else ""
-    return f'''<form id="config" method="post" action="/run" novalidate>{version}
-      <section><h2><i>2</i>Chọn thuật toán</h2><div class="cards">{cards}</div></section>
-      <section><h2><i>3</i>Tham số thuật toán</h2>
-      <div class="bt">{field("max_states")}
-      <label>Dừng ở lịch hợp lệ đầu tiên<select name="first"><option value="yes">Có</option>
-      <option value="no" {no}>Không</option></select></label></div>
-      <div class="eho">{"".join(field(k) for k in list(PARAMS)[1:])}</div>
-      <details><summary>Tham số khi so sánh</summary>
-      <p>Chọn từng thuật toán để chỉnh tham số trước khi so sánh trên cùng bộ dữ liệu.</p></details></section>
-      <section id="run"><h2><i>4</i>Thực thi</h2><div class="bar">
-      <button class="primary" {disabled}>{icon("run")}Chạy thuật toán</button>
-      <button name="compare" {disabled}>{icon("results")}So sánh Backtracking và EHO</button>
-      </div></section></form>'''
+    disabled = "disabled" if not state.data or state.running else ""
+    actions = f"""<button class="primary" {disabled}>{icon("run")}Chạy thuật toán</button>
+        <button name="compare" {disabled}>{icon("compare")}So sánh EHO và Backtracking</button>
+        <label class="log"><input type="checkbox" name="log" {"checked" if state.logging else ""}>
+        Ghi log chi tiết <abbr title="Lưu tham số, thời gian và các bước chạy vào kết quả JSON">ⓘ</abbr></label>"""
+    if state.running:
+        actions = ('<button class="danger" formaction="/stop">Dừng xếp ca</button>'
+                   '<button disabled>So sánh EHO và Backtracking</button>')
+    return f"""<form id="config" method="post" action="/run" novalidate>{version}
+    <section {"inert" if state.running else ""}><h2><i>2</i>Chọn thuật toán</h2><div class="cards">
+    {card(BT, "tree", "Tìm kiếm có quay lui, kiểm tra ràng buộc")}
+    {card(EHO, "elephant", "Elephant Herding Optimization<br>(Thuật toán bầy voi)")}</div></section>
+    <section class="params" {"inert" if state.running else ""}><h2><span>3.</span> Tham số thuật toán</h2>
+    <label class="switch bt" for="Backtracking">Backtracking</label>
+    <div class="fields bt">{field("max_states")}
+    <label>Dừng khi tìm thấy nghiệm đầu tiên<select name="first"><option value="yes">Có</option>
+    <option value="no" {no}>Không</option></select></label>
+    <label>Thứ tự tìm kiếm<select disabled><option>Ít ứng viên trước</option></select></label></div>
+    <label class="switch eho" for="EHO">EHO</label>
+    <div class="fields eho">{field("rounds")}{field("population")}{field("clans")}</div>
+    <details class="advanced"><summary>Tùy chọn nâng cao</summary>
+    <div class="fields"><small>Tham số EHO</small>{field("alpha")}{field("beta")}{field("seed")}</div></details></section>
+    <section id="run"><h2><i>4</i>Thực thi</h2><div class="bar">{actions}</div></section></form>"""
+
 
 
 def roster(data, result):
@@ -325,33 +381,68 @@ def roster(data, result):
     return rows
 
 
+def progress(state):
+    running = state.running
+    latest = next(reversed(state.results.values()), {})
+    waiting = not latest and not running and not state.notice
+    title = "Đang chạy..." if running else ("Đã dừng" if state.stop.is_set() else
+            "Lỗi" if state.notice else "Chưa chạy" if waiting else "Hoàn tất")
+    elapsed = monotonic() - state.started if running else sum(r["seconds"] for r in state.results.values())
+    percent = state.progress if running else (100 if latest and not state.notice else 0)
+    uncertain = running and state.current == BT
+    amount = "" if uncertain else f'value="{percent}"'
+    metric = "Trạng thái đã duyệt"
+    detail = ""
+    if running:
+        detail = state.current
+        metric = "Thuật toán"
+    elif BT in state.results:
+        bt = state.results[BT]
+        detail = f'{bt["states"]:,} / {bt["parameters"]["max_states"]:,}'
+    elif latest:
+        metric, detail = "Số vòng", str(latest["rounds"])
+    return f"""<div class="sample"><div>Trạng thái <b>{title}</b></div>
+    <div>Tiến độ <span>{"" if uncertain else str(percent)+"%"}<progress aria-label="Tiến độ" max="100" {amount}></progress></span></div>
+    <div>Thời gian đã chạy <span>{int(elapsed)//3600:02}:{int(elapsed)//60%60:02}:{int(elapsed)%60:02}</span></div>
+    <div>{metric} <span>{detail}</span></div></div>"""
+
+
 def results(state, version):
-    if state.running:
-        return f'''<div class="bar"><b>Đang chạy thuật toán</b>
-        <form method="post" action="/stop">{version}<button class="danger">Dừng xếp ca</button></form></div>
-        <div class="live" aria-live="polite"><!--progress--></div>'''
-    if not state.results:
-        return '<p class="empty">Chưa có kết quả</p>' if not state.notice else ""
-    rows = schedules = ""
+    def metric(key, label, fmt):
+        cells = "".join(f'<td>{fmt(state.results[a]) if a in state.results else ""}</td>' for a in (BT, EHO))
+        return f'<tr><td>{icon(key)}{label}</td>{cells}</tr>'
+
+    stats = metric("clock", "Runtime", lambda r: f'{r["seconds"]:.4f} s')
+    stats += metric("star", "Fitness", lambda r: f'{r["fitness"]:g}')
+    stats += metric("tick", "Lịch hợp lệ", lambda r: '<b class="ok">✓ Có</b>' if r["valid"] else '<b class="error">Không</b>')
+    stats += metric("tree", "Trạng thái đã duyệt", lambda r: str(r.get("states", "")))
+    schedules = exports = status = ""
     for name, r in state.results.items():
-        ok = r["valid"]
-        status = "Hợp lệ" if ok else "Chưa hợp lệ"
-        detail = (f'{r["states"]:,} trạng thái · {r["backtracks"]:,} lần quay lui' if name == BT
-                  else f'{r["rounds"]} vòng · {r["evaluations"]:,} lần đánh giá')
-        if r.get("limit"):
-            detail += " · Đạt giới hạn"
-        rows += f'''<tr><th>{name}</th><td>{r["seconds"]:.4f} s</td><td>{r["fitness"]:g}</td>
-        <td class="{'ok' if ok else 'error'}">{status}</td><td>{detail}</td>
-        <td><a href="/result/{name}">Xuất JSON</a></td></tr>'''
         people = roster(state.data, r)
         heads = "".join(f"<th>{day[8:]}/{day[5:7]}</th>" for day in people[0]["days"])
         body = "".join('<tr><th>'+escape(p["name"])+'</th>'+''.join(
             f'<td>{escape(v)}</td>' for v in p["days"].values())+'</tr>' for p in people)
-        schedules += f"""<details><summary>Xem lịch {name}</summary><div class="scroll">
-        <table><thead><tr><th>Nhân viên</th>{heads}</tr></thead><tbody>{body}</tbody></table></div></details>"""
-    return f'''<div class="scroll"><table><thead><tr><th>Thuật toán</th><th>Thời gian</th>
-      <th>Fitness ↓</th><th>Lịch</th><th>Thống kê</th><th>Kết quả</th></tr></thead>
-      <tbody>{rows}</tbody></table></div>{schedules}'''
+        detail = f'{r["backtracks"]:,} lần quay lui' if name == BT else f'{r["rounds"]} vòng · {r["evaluations"]:,} lần đánh giá'
+        schedules += f"""<details class="schedule"><summary>Xem lịch {name} · {detail}</summary>
+        <div class="scroll"><table><thead><tr><th>Nhân viên</th>{heads}</tr></thead><tbody>{body}</tbody></table></div></details>"""
+        exports += f'<a href="/result/{name}">{name} · JSON</a>'
+    if state.results and not state.running:
+        if not state.notice:
+            valid = all(r["valid"] for r in state.results.values())
+            reason = "Đã tìm được lịch phân ca hợp lệ." if valid else "Có lịch chưa đáp ứng ràng buộc."
+            if state.results.get(BT, {}).get("limit"):
+                reason = "Backtracking đạt giới hạn trạng thái. " + reason
+            status = f"""<div class="{'ok' if valid else 'error'}">
+            {icon("tick") if valid else ""}<b>{"Chạy thành công!" if valid else "Cần kiểm tra"}</b></div>
+            <p>{reason}</p>"""
+        status += f'<button popovertarget="export">{icon("export")}Xuất kết quả ⌄</button><div id="export" popover>{exports}</div>'
+    return f"""<section id="results"><h2><i>5</i>Kết quả thực thi</h2><div class="panels">
+    <div><h3>{icon("trophy")}Kết quả so sánh</h3><div class="scroll"><table>
+    <thead><tr><th>Chỉ số</th><th>Backtracking</th><th>EHO</th></tr></thead>
+    <tbody>{stats}</tbody></table></div></div><div class="status">{status}</div>
+    <div class="timeline"><h3>{icon("chart")}Tiến trình chạy</h3>
+    <div class="live" aria-live="polite">{progress(state)}{'<!--progress-->' if state.running else ""}</div></div>
+</div>{schedules}</section>"""
 
 
 def page(state, path="/", error="", values=None, invalid=None):
@@ -361,24 +452,22 @@ def page(state, path="/", error="", values=None, invalid=None):
     alert = f'<p class="error" id="error" role="alert">{escape(message)}</p>' if message else ""
     if path in ("/preview", "/edit") and data and not state.running:
         days = [date.fromisoformat(data["startDate"]) + timedelta(days=i) for i in range(7)]
-        content = f'''<section><div class="bar"><a href="/">← Quay lại</a><b>{escape(state.name)}</b>
-        <a href="/download">Lưu dữ liệu JSON</a></div>{alert}
-        {planner(state, days, path == "/edit", values or {}, invalid)}</section>'''
+        content = f"""<section><div class="bar"><a href="/">← Quay lại</a><b>{escape(state.name)}</b>
+        <a href="/download">Lưu dữ liệu JSON</a><button popovertarget="reset">Xóa dữ liệu</button></div>
+        <form id="reset" popover method="post" action="/clear">{version}
+        <h3>Xóa dữ liệu trong phiên này?</h3><p>Tệp trên máy vẫn được giữ nguyên.</p>
+        <button type="button" popovertarget="reset">Hủy</button> <button class="danger">Xác nhận xóa</button>
+        </form>{alert}{planner(state, days, path == "/edit", values or {}, invalid)}</section>"""
     else:
-        setup = "" if state.running else files(state, version) + controls(state, version, values or {})
-        content = f'''{alert}{setup}<section id="results"><h2><i>5</i>Kết quả thực thi</h2>
-                    {results(state, version)}</section>'''
-    base = "/" if path != "/" else ""
-    nav = "".join(f'<a href="{base}#{anchor}">{icon(key)}{title}</a>' for anchor, key, title in (
-        ("input", "data", "Dữ liệu đầu vào"), ("config", "settings", "Thiết lập thuật toán"),
-        ("run", "run", "Thực thi"), ("results", "results", "Kết quả")))
-    return f'''<!doctype html><html lang="vi"><head><meta charset="utf-8">
+        content = alert + files(state, version) + controls(state, version, values or {}) + results(state, version)
+    return f"""<!doctype html><html lang="vi"><head><meta charset="utf-8">
       <meta name="viewport" content="width=device-width, initial-scale=1">
       <link rel="stylesheet" href="/app.css"><link rel="icon" href="data:,">
-      <title>Thiết lập và thực thi thuật toán</title></head>
-      <body><aside><div class="brand">{icon("cup")}<span>Hệ thống xếp lịch <br>quán cà phê</span></div>
-      <nav>{nav if not state.running else ""}</nav></aside><main>
-      <h1>Thiết lập và thực thi thuật toán</h1>{content}</main></body></html>'''
+      <title>Thiết lập &amp; Thực thi Thuật toán</title></head>
+      <body class="{'busy' if state.running else ''}">{sidebar(version)}<main>
+      <header><i>{icon("run")}</i><div><h1>Thiết lập &amp; Thực thi Thuật toán</h1>
+      So sánh hiệu suất giữa Backtracking và Elephant Herding Optimization (EHO)</div></header>
+      {content}</main></body></html>"""
 
 
 
@@ -442,12 +531,7 @@ class Web(BaseHTTPRequestHandler):
                 with state.lock:
                     if state.version != version or not state.running:
                         break
-                    percent, algo = state.progress, state.current
-                    elapsed = monotonic() - state.started
-                value = f'value="{percent}"' if algo == EHO else ""
-                label = f"{percent}%" if algo == EHO else "Đang tìm lịch"
-                update = (f'<div><progress aria-label="Tiến độ" max="100" {value}></progress>'
-                          f'{algo} · {label} · {elapsed:.1f} s</div>')
+                    update = progress(state)
                 self.wfile.write(update.encode())
                 self.wfile.flush()
                 sleep(0.2)
@@ -502,7 +586,7 @@ class Web(BaseHTTPRequestHandler):
                 if path == "/download":
                     return self.reply(encode_data(state.data), "application/json")
                 return self.send_error(404)
-            if path not in ("/run", "/stop", "/save", "/import", "/clear", "/sample"):
+            if path not in ("/run", "/stop", "/save", "/import", "/clear", "/sample", "/desktop"):
                 return self.send_error(404)
             if not self.headers.get("Content-Length", "").isdigit():
                 return self.send_error(411)
@@ -516,10 +600,25 @@ class Web(BaseHTTPRequestHandler):
                           else form_values(body.decode("utf-8", errors="replace")))
                 if fields.get("version") != state.version:
                     return self.reply(page(state, error="Dữ liệu đã thay đổi. Kiểm tra lại tuần làm việc."), code=409)
+                if path == "/desktop":
+                    key = fields.get("screen")
+                    if not DESKTOP or key not in PAGES or key == "run":
+                        return self.send_error(404)
+                    if hasattr(self.server, "open_screen"):
+                        self.server.open_screen(PAGES[key][0])
+                        return self.reply("", code=204)
+                    if state.desktop is not None and state.desktop.poll() is None:
+                        return self.reply(page(state, error="Cửa sổ quản lý đang mở. Hãy chuyển sang cửa sổ đó."), code=409)
+                    state.desktop = subprocess.Popen(
+                        [sys.executable, "-B", str(Path(__file__).resolve()), "--screen", key],
+                        cwd=ROOT,
+                    )
+                    return self.reply("", code=204)
                 if state.data is None and path != "/sample" and (path != "/import" or fields.get("section") != "all"):
                     raise ValueError("Vui lòng nhập toàn bộ dữ liệu trước.")
                 if path == "/stop":
-                    state.stop.set()
+                    if state.running:
+                        state.stop.set()
                 elif not state.running:
                     if path == "/sample":
                         sample = SAMPLES.get(fields.get("sample"))
@@ -561,6 +660,14 @@ class LocalServer(ThreadingHTTPServer):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--screen":
+        from main import QApplication, MainWindow, QFont
+        app = QApplication([])
+        app.setFont(QFont("Segoe UI", 10))
+        window = MainWindow()
+        window.stack.setCurrentIndex(PAGES[sys.argv[2]][0])
+        window.show()
+        sys.exit(app.exec())
     port = os.environ.get("ROSTER_PORT", "5187")
     if not port.isdecimal() or not 1 <= int(port) <= 65535:
         sys.exit("ROSTER_PORT must be between 1 and 65535.")
@@ -574,7 +681,13 @@ if __name__ == "__main__":
             if candidate == ports[-1]:
                 sys.exit(f"Cannot start server. Check ROSTER_PORT. ({error})")
     with server:
-        print(f"http://127.0.0.1:{server.server_port}", flush=True)
+        url = f"http://127.0.0.1:{server.server_port}"
+        print(url, flush=True)
+        if "--desktop" in sys.argv:
+            if not DESKTOP or find_spec("PyQt6.QtWebEngineWidgets") is None:
+                sys.exit("Install desktop dependencies: python -m pip install -r requirements-desktop.txt")
+            from gui.algorithm_desktop import run
+            sys.exit(run(server, url))
         try:
             server.serve_forever()
         except KeyboardInterrupt:
