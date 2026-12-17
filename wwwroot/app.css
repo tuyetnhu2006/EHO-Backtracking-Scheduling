@@ -926,3 +926,14 @@ p.error {
     flex-wrap: wrap;
   }
 }
+@media (min-width: 1251px) and (min-height: 950px) {
+  #results {
+    scroll-margin-top: 100vh;
+  }
+  .schedule {
+    margin-top: 24px;
+  }
+  .choice:last-child span {
+    font-size: 13px;
+  }
+}
