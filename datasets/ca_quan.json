@@ -1,0 +1,215 @@
+{
+  "startDate": "2026-12-21",
+  "minRestHours": 11,
+  "department": "Quán cà phê mẫu",
+  "shifts": [
+    {
+      "name": "Sáng",
+      "startHour": 7,
+      "hours": 8,
+      "night": false
+    },
+    {
+      "name": "Chiều",
+      "startHour": 15,
+      "hours": 7,
+      "night": false
+    }
+  ],
+  "employees": [
+    {
+      "id": "NV01",
+      "name": "Trần Hoài An",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 38,
+      "targetNights": 0,
+      "unavailable": [
+        {
+          "day": 3
+        },
+        {
+          "day": 6
+        }
+      ],
+      "wishes": []
+    },
+    {
+      "id": "NV02",
+      "name": "Nguyễn Kim Anh",
+      "skills": [
+        "Thu ngân"
+      ],
+      "targetHours": 38,
+      "targetNights": 0,
+      "unavailable": [
+        {
+          "day": 3
+        },
+        {
+          "day": 6
+        }
+      ],
+      "wishes": []
+    },
+    {
+      "id": "NV03",
+      "name": "Trần Anh Tú",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 37,
+      "targetNights": 0,
+      "unavailable": [
+        {
+          "day": 2
+        },
+        {
+          "day": 5
+        }
+      ],
+      "wishes": []
+    },
+    {
+      "id": "NV04",
+      "name": "Nguyễn Như Ý",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 37,
+      "targetNights": 0,
+      "unavailable": [
+        {
+          "day": 2
+        },
+        {
+          "day": 5
+        }
+      ],
+      "wishes": []
+    },
+    {
+      "id": "NV05",
+      "name": "Bùi Anh Vũ",
+      "skills": [
+        "Thu ngân"
+      ],
+      "targetHours": 30,
+      "targetNights": 0,
+      "unavailable": [
+        {
+          "day": 1
+        },
+        {
+          "day": 4
+        },
+        {
+          "day": 7
+        }
+      ],
+      "wishes": []
+    },
+    {
+      "id": "NV06",
+      "name": "Ngô Tuyết Nhi",
+      "skills": [
+        "Pha chế"
+      ],
+      "targetHours": 30,
+      "targetNights": 0,
+      "unavailable": [
+        {
+          "day": 1
+        },
+        {
+          "day": 4
+        },
+        {
+          "day": 7
+        }
+      ],
+      "wishes": []
+    }
+  ],
+  "demands": [
+    {
+      "shift": "Sáng",
+      "role": "Pha chế",
+      "counts": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "shift": "Sáng",
+      "role": "Thu ngân",
+      "counts": [
+        1,
+        1,
+        0,
+        1,
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "shift": "Sáng",
+      "role": "Phục vụ",
+      "counts": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "shift": "Chiều",
+      "role": "Pha chế",
+      "counts": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "shift": "Chiều",
+      "role": "Thu ngân",
+      "counts": [
+        0,
+        1,
+        1,
+        0,
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "shift": "Chiều",
+      "role": "Phục vụ",
+      "counts": [
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1
+      ]
+    }
+  ]
+}

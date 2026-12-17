@@ -1,14 +1,16 @@
 """Optional desktop host for the local planner and the team's PyQt6 pages."""
+import json
 from pathlib import Path
 from threading import Thread
 
-from PyQt6.QtCore import QObject, Qt, QUrl, pyqtSignal
-from PyQt6.QtGui import QFont
+from PyQt6.QtCore import QDate, QObject, Qt, QUrl, pyqtSignal
+from PyQt6.QtGui import QColor, QFont
 from PyQt6.QtWebEngineWidgets import QWebEngineView
-from PyQt6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QPushButton,
-                             QStackedWidget, QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import (QApplication, QMessageBox, QFileDialog, QHBoxLayout, QPushButton,
+                             QVBoxLayout, QWidget)
 
 from main import MainWindow
+from gui.algorithm_view import add_algorithm_button, make_draft
 
 
 class WindowBar(QWidget):
@@ -70,12 +72,14 @@ def run(server, url):
     layout = QVBoxLayout(host)
     layout.setContentsMargins(0, 0, 0, 0)
     layout.setSpacing(0)
-    stack = QStackedWidget()
-    web = QWebEngineView()
-    stack.addWidget(web)
+    # The same header and sidebar stay mounted for all six pages.
     team = MainWindow()
-    stack.addWidget(team)
-    nav = Navigation()
+    web = QWebEngineView()
+    web.page().setBackgroundColor(QColor("#EEF2F7"))
+    team.stack.addWidget(web)
+    server.embedded = True
+    server.times = team.shift_page.SHIFT_TIMES
+    server.request_draft = DraftBridge(team).requested.emit
 
     def show_screen(index):
         team.stack.setCurrentIndex(index)
@@ -85,9 +89,9 @@ def run(server, url):
         team.apply_algorithm_result(payload)
 
     def back():
-        if stack.currentWidget() is team:
-            stack.setCurrentWidget(web)
-        elif web.url().path() in ("/edit", "/preview", "/save"):
+        if team.stack.currentWidget() is not web:
+            show_planner()
+        elif web.url().path() in ("/edit", "/preview", "/save", "/staff"):
             web.setUrl(QUrl(url))
 
     def save(download):
@@ -105,7 +109,8 @@ def run(server, url):
     server.open_screen = nav.select.emit
     server.on_algorithm_complete = nav.algorithm_complete.emit
     layout.addWidget(WindowBar(host, back))
-    layout.addWidget(stack)
+    layout.addWidget(team)
+    show_planner()
     web.page().profile().downloadRequested.connect(save)
     Thread(target=server.serve_forever, daemon=True).start()
     web.setUrl(QUrl(url))

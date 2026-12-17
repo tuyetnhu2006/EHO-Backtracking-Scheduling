@@ -16,6 +16,14 @@ body {
   color: #111c47;
   background: #eff3ff;
 }
+body:not(:has(> aside)) {
+  display: block;
+  background: #eef2f7;
+}
+body:not(:has(> aside)) main {
+  max-width: none;
+  padding: 20px;
+}
 aside {
   background: linear-gradient(165deg,#1e295e,#20265a 60%,#232758);
   color: white;
@@ -242,11 +250,31 @@ a:hover {
 #input {
   padding-bottom: 17px;
 }
+.input-head,.week-picker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.week-picker {
+  font-size: 15px;
+  font-weight: 600;
+}
+.week-picker select {
+  min-height: 40px;
+  font-weight: 400;
+  cursor: pointer;
+}
+.week-picker button {
+  min-height: 40px;
+  padding-inline: 14px;
+}
 #input h2 {
   margin-bottom: 2px;
 }
 .data-row {
-  margin: -23px 4px 0 23px;
+  margin: 0 4px 0 23px;
   min-height: 100px;
 }
 .source,.valid {
@@ -457,7 +485,7 @@ small {
 #config:has(#Backtracking:checked) .switch.bt:before,#config:has(#EHO:checked) .switch.eho:before,.advanced[open] summary:before {
   transform: translateY(-3px) rotate(45deg);
 }
-#config:has(#Backtracking:checked) .fields.eho,#config:has(#EHO:checked) .fields.bt,.live>.sample:not(:last-child) {
+#config:has(#Backtracking:checked) .fields.eho,#config:has(#EHO:checked) .fields.bt,.live>.sample:has(+ .sample) {
   display: none;
 }
 .fields {
@@ -685,9 +713,15 @@ p.error {
 [aria-invalid=true] {
   border-color: #c91b37;
 }
+/* Keep the four live rows above the fold while the response is streaming. */
 .busy #input,.busy #config>section:not(#run) {
-  pointer-events: none;
-  opacity: .76;
+  display: none;
+}
+.live {
+  font-variant-numeric: tabular-nums;
+}
+.busy .sample>div {
+  grid-template-columns: minmax(0, 44%) minmax(0, 1fr);
 }
 @media(max-width:1420px) {
   .source {
