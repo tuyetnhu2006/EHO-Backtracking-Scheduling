@@ -216,10 +216,12 @@ class ShiftResultPage(QWidget):
         self._refresh_view()
 
     def apply_algorithm_result(self, data, schedules, algorithm, result):
-        self.EMPLOYEES = [(person["name"], person["skills"][0]) for person in data["employees"]]
+        self.EMPLOYEES = [(person["name"], (person.get("skills") or ["Chưa xác định"])[0])
+                          for person in data["employees"]]
         self.SHIFTS = tuple(shift["name"] for shift in data["shifts"])
         self.algorithm_data = data
         self.schedules = schedules
+        # A generated result is initially a preview, not a published week.
         self.published_weeks = set()
         self.selected_date = QDate.fromString(data["startDate"], "yyyy-MM-dd")
         self.calendar.setSelectedDate(self.selected_date)
@@ -492,5 +494,5 @@ class ShiftResultPage(QWidget):
         shift = self._current_shift()
         self.selected_shift_list.clear()
         for name in day[shift]:
-            role = next(role for employee, role in self.EMPLOYEES if employee == name)
+            role = next((role for employee, role in self.EMPLOYEES if employee == name), "Chưa xác định")
             self.selected_shift_list.addItem(f"{name} — {role}")

@@ -932,6 +932,8 @@ else:
             spin.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
             self.up = QPushButton("⌃", spin)
             self.down = QPushButton("⌄", spin)
+            self.up = QPushButton("⌃", spin)
+            self.down = QPushButton("⌄", spin)
             for button in (self.up, self.down):
                 button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 button.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -972,6 +974,7 @@ else:
 
     class AlgorithmPage(QWidget):
         result_ready = pyqtSignal(object)
+        generated = pyqtSignal(object)  # Preview result in other pages automatically.
 
         def __init__(self, on_complete=None, parent=None):
             super().__init__(parent)
@@ -1051,10 +1054,12 @@ else:
             self.algorithm = QComboBox()
             self.algorithm.addItems((BT, EHO))
             self.algorithm.setMinimumHeight(36)
+            self.algorithm.setMinimumHeight(36)
             grid.addWidget(QLabel("Thuật toán"), 0, 0)
             grid.addWidget(self.algorithm, 0, 1)
             self.compare = QCheckBox("So sánh cả hai")
             grid.addWidget(self.compare, 0, 2, 1, 2)
+
             self.fields = {}
             names = ("max_states", "rounds", "population", "clans", "alpha", "beta", "seed")
             for i, key in enumerate(names):
@@ -1070,8 +1075,11 @@ else:
                 self.fields[key] = widget
                 row = 1 + i // 3
                 column = 2 * (i % 3)
+                row = 1 + i // 3
+                column = 2 * (i % 3)
                 grid.addWidget(QLabel(label), row, column)
                 grid.addWidget(self._spin_control(widget), row, column + 1)
+
 
             self.priority = QComboBox()
             for key, label in PRIORITIES.items():
@@ -1080,7 +1088,12 @@ else:
             grid.addWidget(QLabel("Ưu tiên Backtracking"), 3, 2)
             grid.addWidget(self.priority, 3, 3)
             self.first = QCheckBox("Dừng ở nghiệm đầu tiên")
+            self.priority.setMinimumHeight(36)
+            grid.addWidget(QLabel("Ưu tiên Backtracking"), 3, 2)
+            grid.addWidget(self.priority, 3, 3)
+            self.first = QCheckBox("Dừng ở nghiệm đầu tiên")
             self.first.setChecked(True)
+            grid.addWidget(self.first, 3, 4, 1, 2)
             grid.addWidget(self.first, 3, 4, 1, 2)
             outer.addWidget(opts)
 
@@ -1211,6 +1224,17 @@ else:
                         self.result_selector.addItem(name)
                 self.result_selector.blockSignals(False)
                 self._draw_result()
+                if not notice:
+                    with state.lock:
+                        valid_results = {
+                            name: deepcopy(result) for name, result in state.results.items()
+                            if result.get("valid") and result.get("cells")
+                        }
+                        exported_data = deepcopy(state.data)
+                        source = state.name
+                    if valid_results and exported_data:
+                        self.generated.emit({"data": exported_data,
+                                             "results": valid_results, "source": source})
             self._last_running = running
 
         def _draw_result(self, *_):

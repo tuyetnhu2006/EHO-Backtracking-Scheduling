@@ -137,6 +137,7 @@ class MainWindow(QMainWindow):
         self.settings_page = SettingsPage()
         self.comparison_page = ComparisonPage()
         self.algorithm_page = AlgorithmPage(self.apply_algorithm_result)
+        self.algorithm_page.generated.connect(self.preview_algorithm_result)
 
         self.stack.addWidget(self.dashboard_page)   # 0
         self.stack.addWidget(self.employee_page)    # 1
@@ -245,7 +246,10 @@ class MainWindow(QMainWindow):
 
         """)
 
-    def apply_algorithm_result(self, payload):
+    def preview_algorithm_result(self, payload):
+        self.apply_algorithm_result(payload, preview=True)
+
+    def apply_algorithm_result(self, payload, preview=False):
         data, results = payload["data"], payload["results"]
         candidates = [(name, result) for name, result in results.items() if result.get("cells")]
         if not candidates:
@@ -261,20 +265,22 @@ class MainWindow(QMainWindow):
                 if demand_index >= 0:
                     job = data["demands"][demand_index]
                     assignments[(start + timedelta(days=day)).isoformat()][job["shift"]].append(employee["name"])
-        schedule_path = Path(__file__).resolve().parent / "datasets" / "schedules.json"
-        schedule_path.write_text(json.dumps({"schedules": assignments, "published_weeks": []},
-                                            ensure_ascii=False, indent=2), encoding="utf-8")
-        datasets_dir = Path(__file__).resolve().parent / "datasets"
-        source_name = Path(payload.get("source", "")).name
-        if source_name in {"small.json", "medium.json", "large.json", "difficult.json"}:
-            employee_data_path = datasets_dir / source_name
-        else:
-            employee_data_path = datasets_dir / "algorithm_input.json"
-            employee_data_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
-        self.employee_page.load_algorithm_dataset(data, employee_data_path)
+        if not preview:
+            schedule_path = Path(__file__).resolve().parent / "datasets" / "schedules.json"
+            schedule_path.write_text(json.dumps({"schedules": assignments, "published_weeks": []},
+                                                ensure_ascii=False, indent=2), encoding="utf-8")
+            datasets_dir = Path(__file__).resolve().parent / "datasets"
+            source_name = Path(payload.get("source", "")).name
+            if source_name in {"small.json", "medium.json", "large.json", "difficult.json"}:
+                employee_data_path = datasets_dir / source_name
+            else:
+                employee_data_path = datasets_dir / "algorithm_input.json"
+                employee_data_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+            self.employee_page.load_algorithm_dataset(data, employee_data_path)
         self.shift_page.apply_algorithm_result(data, assignments)
         self.schedule_page.apply_algorithm_result(data, assignments, name, result)
-        self.stack.setCurrentIndex(3)
+        if not preview:
+            self.stack.setCurrentIndex(3)
 
 
 if __name__ == "__main__":
@@ -284,7 +290,6 @@ if __name__ == "__main__":
     app.setFont(QFont("Segoe UI", 10))
 
     window = MainWindow()
-    app.aboutToQuit.connect(window.algorithm_page.stop_server)
     window.show()
 
     sys.exit(app.exec())
