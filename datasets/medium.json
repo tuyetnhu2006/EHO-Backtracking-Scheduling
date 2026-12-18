@@ -522,6 +522,32 @@
       "targetNights": 0,
       "unavailable": [],
       "wishes": []
+    },
+    {
+      "id": "NV29",
+      "name": "Nhân viên thử việc",
+      "sdt": "0987654321",
+      "status": "Đang làm",
+      "skills": [
+        "Phục vụ"
+      ],
+      "targetHours": 15,
+      "targetNights": 7,
+      "unavailable": [
+        {
+          "day": 1,
+          "shift": "Tối"
+        },
+        {
+          "day": 6
+        }
+      ],
+      "wishes": [
+        {
+          "day": 3,
+          "shift": "Sáng"
+        }
+      ]
     }
   ],
   "shifts": [

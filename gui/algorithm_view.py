@@ -946,8 +946,8 @@ else:
             self.setStyleSheet("""
                 #AlgorithmDesktopPage { background:#eef2f7; color:#22304b; }
                 QGroupBox { background:white; border:1px solid #dce3ed;
-                            border-radius:10px; margin-top:12px; padding:14px; font-weight:600; }
-                QGroupBox::title { subcontrol-origin:margin; left:15px; padding:0 6px; }
+                            border-radius:10px; margin-top:12px; padding:14px; font-weight:600; color:#22304b; }
+                QGroupBox::title { subcontrol-origin:margin; left:15px; padding:0 6px; color:#1f2f55; background:#eef2f7; }
                 QLabel { color:#22304b; }
                 QPushButton { border-radius:6px; padding:9px 15px;
                               background:#e1e9f5; color:#172554; }
@@ -959,6 +959,11 @@ else:
                 QComboBox, QSpinBox, QDoubleSpinBox {
                     border:1px solid #c9d3e0; border-radius:5px; padding:6px;
                     background:white; color:#22304b; min-height:22px; }
+                QComboBox QAbstractItemView { background:#ffffff; color:#182b4d;
+                    selection-background-color:#d6e6ff; selection-color:#102e60;
+                    border:1px solid #bdcce0; outline:0; }
+                QComboBox QAbstractItemView::item { min-height:28px; }
+                QCheckBox { color:#22304b; spacing:8px; }
                 QTableWidget { background:white; color:#22304b; gridline-color:#e5eaf1; }
                 QHeaderView::section { background:#e9eff9; color:#1f2f55;
                                        padding:7px; border:1px solid #d7e0ee; }
@@ -977,6 +982,7 @@ else:
                 if name in SAMPLES:
                     self.source.addItem(name)
             self.source.setMinimumWidth(170)
+            self.source.setView(self._combo_view())
             load_button = QPushButton("Tải dữ liệu mẫu")
             load_button.clicked.connect(self._load_sample)
             import_button = QPushButton("Nhập Excel / JSON")
@@ -993,6 +999,7 @@ else:
             grid = QGridLayout(opts)
             self.algorithm = QComboBox()
             self.algorithm.addItems((BT, EHO))
+            self.algorithm.setView(self._combo_view())
             grid.addWidget(QLabel("Thuật toán"), 0, 0)
             grid.addWidget(self.algorithm, 0, 1)
             self.compare = QCheckBox("Chạy so sánh cả hai")
@@ -1015,6 +1022,7 @@ else:
             self.priority = QComboBox()
             for key, label in PRIORITIES.items():
                 self.priority.addItem(label, key)
+            self.priority.setView(self._combo_view())
             grid.addWidget(QLabel("Ưu tiên Backtracking"), 5, 0)
             grid.addWidget(self.priority, 5, 1)
             self.first = QCheckBox("Dừng khi tìm nghiệm đầu tiên")
@@ -1040,6 +1048,7 @@ else:
             result_layout = QVBoxLayout(result_box)
             header = QHBoxLayout()
             self.result_selector = QComboBox()
+            self.result_selector.setView(self._combo_view())
             self.result_selector.currentIndexChanged.connect(self._draw_result)
             self.metrics = QLabel("Chưa có kết quả.")
             self.metrics.setWordWrap(True)
@@ -1059,6 +1068,19 @@ else:
             self.table.setAlternatingRowColors(True)
             result_layout.addWidget(self.table)
             outer.addWidget(result_box, 1)
+
+        @staticmethod
+        def _combo_view():
+            from PyQt6.QtWidgets import QListView
+            view = QListView()
+            view.setStyleSheet("""
+                QListView { background-color: #ffffff; color: #182b4d;
+                            border: 1px solid #b9c9df; }
+                QListView::item { color: #182b4d; padding: 7px 10px; }
+                QListView::item:selected { background: #d6e6ff; color: #102e60; }
+                QListView::item:hover { background: #ecf3ff; color: #102e60; }
+            """)
+            return view
 
         def _update_data(self):
             data = self.state.data
