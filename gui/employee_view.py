@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 from PyQt6.QtWidgets import *
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QObject, QEvent
 from PyQt6.QtWidgets import QHeaderView, QMessageBox
 
 from core.data_manager import read_data, write_data
@@ -15,6 +15,64 @@ CHEVRON_DOWN = (
 CHEVRON_UP = (
     Path(__file__).resolve().parents[1] / "wwwroot" / "icons" / "chevron-up.svg"
 ).as_posix()
+
+
+
+
+
+class _SpinArrows(QObject):
+    def __init__(self, spin):
+        super().__init__(spin)
+        self.spin = spin
+        spin.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+        self.up = QPushButton("▲", spin)
+        self.down = QPushButton("▼", spin)
+        for button in (self.up, self.down):
+            button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setStyleSheet("""
+                QPushButton { color:#1F1D5A; background:#E8F1FC;
+                    border:1px solid #AFC2DD; border-radius:3px;
+                    font-size:10px; padding:0; }
+                QPushButton:hover { background:#C9DDF9; }
+                QPushButton:pressed { background:#9DBFEB; }
+                QPushButton:disabled { color:#AAB4C3; background:#F3F4F6; }
+            """)
+        self.up.clicked.connect(spin.stepUp)
+        self.down.clicked.connect(spin.stepDown)
+        spin.valueChanged.connect(self.refresh)
+        spin.installEventFilter(self)
+        self.refresh()
+        self.place()
+
+    def place(self):
+        width = 29
+        height = max(28, self.spin.height() - 4)
+        x = self.spin.width() - width - 3
+        y = (self.spin.height() - height) // 2
+        upper = height // 2
+        self.up.setGeometry(x, y, width, upper)
+        self.down.setGeometry(x, y + upper, width, height - upper)
+        self.up.raise_()
+        self.down.raise_()
+
+    def eventFilter(self, watched, event):
+        if watched is self.spin and event.type() == QEvent.Type.Resize:
+            self.place()
+        return False
+
+    def refresh(self, *_):
+        self.up.setEnabled(self.spin.value() < self.spin.maximum())
+        self.down.setEnabled(self.spin.value() > self.spin.minimum())
+
+
+def spin_with_buttons(spin):
+    # Keep the same widget width and left alignment as regular text fields.
+    spin.setMinimumHeight(38)
+    spin.setStyleSheet(spin.styleSheet() + "QSpinBox { padding-right:36px; }")
+    spin._arrow_controls = _SpinArrows(spin)
+    return spin
+
 
 
 class EmployeePage(QWidget):
@@ -113,6 +171,7 @@ class EmployeePage(QWidget):
             )
             self.employees = []
 
+        self._sync_schedule_employee_names()
         self.position_filter.addItems(sorted({
             skill
             for employee in self.employees
@@ -332,40 +391,6 @@ class EmployeePage(QWidget):
                 border-radius:6px;
                 padding:6px 28px 6px 6px;
             }
-            QSpinBox::up-button {
-                subcontrol-origin:border;
-                subcontrol-position:top right;
-                width:22px;
-                height:16px;
-                border:none;
-                border-left:1px solid #DADADA;
-                border-top-right-radius:6px;
-                border-bottom:1px solid #E5E7EB;
-                background:#F8FAFC;
-            }
-            QSpinBox::down-button {
-                subcontrol-origin:border;
-                subcontrol-position:bottom right;
-                width:22px;
-                height:16px;
-                border:none;
-                border-left:1px solid #DADADA;
-                border-bottom-right-radius:6px;
-                background:#F8FAFC;
-            }
-            QSpinBox::up-button:hover, QSpinBox::down-button:hover {
-                background:#E8F1FC;
-            }
-            QSpinBox::up-arrow {
-                image:url("__CHEVRON_UP__");
-                width:10px;
-                height:10px;
-            }
-            QSpinBox::down-arrow {
-                image:url("__CHEVRON_DOWN__");
-                width:10px;
-                height:10px;
-            }
         """.replace("__CHEVRON_UP__", CHEVRON_UP).replace(
             "__CHEVRON_DOWN__", CHEVRON_DOWN
         )
@@ -392,8 +417,8 @@ class EmployeePage(QWidget):
 
         edit_fields.addRow("SĐT", self.sdt_input)
         edit_fields.addRow("Vị trí", self.skills_input)
-        edit_fields.addRow("Giờ mục tiêu", self.target_hours_input)
-        edit_fields.addRow("Ca tối mục tiêu", self.target_nights_input)
+        edit_fields.addRow("Giờ mục tiêu", spin_with_buttons(self.target_hours_input))
+        edit_fields.addRow("Ca tối mục tiêu", spin_with_buttons(self.target_nights_input))
         edit_fields.addRow("Không thể làm", self.unavailable_input)
         edit_fields.addRow("Nguyện vọng", self.wishes_input)
         edit_form_layout.addLayout(edit_fields)
@@ -490,6 +515,66 @@ class EmployeePage(QWidget):
         main_layout.addLayout(content_layout)
         self._filter_employees()
 
+    def _sync_schedule_employee_names(self):
+        """Keep the schedule's name-to-role lookup in sync without editing it.
+
+        Old schedules retain their assigned people, even if a person has
+        since left or was removed from the active employee dataset.
+        """
+        from gui.schedule_view import ShiftResultPage
+
+        # Preserve compatibility with the roster used by the schedule page.
+        roster = dict(ShiftResultPage.EMPLOYEES)
+        for person in self.employees:
+            name = person.get("name")
+            if name:
+                skills = person.get("skills") or []
+                roster[name] = skills[0] if skills else "Chưa xác định"
+
+        # Historic assignments may reference people absent from medium.json.
+        # Do not delete those assignments or modify schedules.json.
+        try:
+            saved = json.loads(ShiftResultPage.SCHEDULE_FILE.read_text(encoding="utf-8-sig"))
+            schedules = saved.get("schedules", {})
+            if isinstance(schedules, dict):
+                for shifts in schedules.values():
+                    if isinstance(shifts, dict):
+                        for names in shifts.values():
+                            if isinstance(names, list):
+                                for name in names:
+                                    if isinstance(name, str) and name:
+                                        roster.setdefault(name, "Chưa xác định")
+        except (OSError, ValueError, TypeError):
+            pass
+
+        ShiftResultPage.EMPLOYEES = list(roster.items())
+
+        # The schedule may also modify its in-memory assignments after startup.
+        # Safeguard its name/role lookup immediately before rendering, rather
+        # than assuming the original six-person roster covers every name.
+        if not getattr(ShiftResultPage, "_staff_lookup_guard", False):
+            original_refresh = ShiftResultPage._refresh_view
+
+            def refresh_with_staff(self_schedule, *args, **kwargs):
+                current = dict(self_schedule.EMPLOYEES)
+                assignments = getattr(self_schedule, "schedules", {})
+                if isinstance(assignments, dict):
+                    for shifts in assignments.values():
+                        if not isinstance(shifts, dict):
+                            continue
+                        for names in shifts.values():
+                            if not isinstance(names, list):
+                                continue
+                            for name in names:
+                                if isinstance(name, str) and name:
+                                    current.setdefault(name, "Chưa xác định")
+                # This mirrors the lookup contract that schedule_view expects.
+                self_schedule.EMPLOYEES = list(current.items())
+                return original_refresh(self_schedule, *args, **kwargs)
+
+            ShiftResultPage._refresh_view = refresh_with_staff
+            ShiftResultPage._staff_lookup_guard = True
+
     def add_employee(self):
         try:
             initial_data = read_data(self.dataset_path)
@@ -546,8 +631,8 @@ class EmployeePage(QWidget):
         fields.addRow("Họ và tên", name_input)
         fields.addRow("SĐT", phone_input)
         fields.addRow("Vị trí", role_input)
-        fields.addRow("Giờ mục tiêu", target_hours_input)
-        fields.addRow("Ca tối mục tiêu", target_nights_input)
+        fields.addRow("Giờ mục tiêu", spin_with_buttons(target_hours_input))
+        fields.addRow("Ca tối mục tiêu", spin_with_buttons(target_nights_input))
         fields.addRow("Không thể làm", unavailable_input)
         fields.addRow("Nguyện vọng", wishes_input)
         dialog_layout.addLayout(fields)
@@ -622,6 +707,7 @@ class EmployeePage(QWidget):
             return
 
         self.employees = saved_data["employees"]
+        self._sync_schedule_employee_names()
         self._refresh_position_filter()
         self.search.clear()
         self.position_filter.setCurrentIndex(0)
@@ -781,6 +867,7 @@ class EmployeePage(QWidget):
 
         self._leave_edit_mode()
         self.employees = data["employees"]
+        self._sync_schedule_employee_names()
         self._refresh_position_filter()
         self.table.clearSelection()
         self.table.setCurrentCell(-1, -1)
@@ -918,6 +1005,7 @@ class EmployeePage(QWidget):
         if dataset_path is not None:
             self.dataset_path = Path(dataset_path)
         self.employees = data["employees"]
+        self._sync_schedule_employee_names()
         self._editing_employee_id = None
         self._refresh_position_filter()
         self._populate_employee_table()
@@ -968,6 +1056,7 @@ class EmployeePage(QWidget):
             return
 
         self.employees = data["employees"]
+        self._sync_schedule_employee_names()
         self.table.clearSelection()
         self.table.setCurrentCell(-1, -1)
         self._populate_employee_table()

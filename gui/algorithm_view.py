@@ -914,16 +914,62 @@ class LocalServer(ThreadingHTTPServer):
 # Desktop view uses native Qt widgets, without requiring PyQt6-WebEngine.
 # The existing HTTP planner above remains usable as a standalone program.
 try:
-    from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+    from PyQt6.QtCore import Qt, QTimer, pyqtSignal, QObject, QEvent
     from PyQt6.QtWidgets import (
         QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QGroupBox, QLabel,
         QComboBox, QSpinBox, QDoubleSpinBox, QCheckBox, QPushButton,
-        QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog,
+        QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog, QAbstractSpinBox,
         QMessageBox, QScrollArea, QAbstractItemView,
     )
 except ImportError:
     pass
 else:
+    class _AlgorithmSpinArrows(QObject):
+        def __init__(self, spin):
+            super().__init__(spin)
+            self.spin = spin
+            spin.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+            self.up = QPushButton("▲", spin)
+            self.down = QPushButton("▼", spin)
+            for button in (self.up, self.down):
+                button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+                button.setCursor(Qt.CursorShape.PointingHandCursor)
+                button.setStyleSheet("""
+                    QPushButton { color:#1F1D5A; background:#E8F1FC;
+                        border:1px solid #AFC2DD; border-radius:3px;
+                        font-size:10px; padding:0; }
+                    QPushButton:hover { background:#C9DDF9; }
+                    QPushButton:pressed { background:#9DBFEB; }
+                    QPushButton:disabled { color:#AAB4C3; background:#F3F4F6; }
+                """)
+            self.up.clicked.connect(spin.stepUp)
+            self.down.clicked.connect(spin.stepDown)
+            spin.valueChanged.connect(self.refresh)
+            spin.installEventFilter(self)
+            self.refresh()
+            self.place()
+
+        def place(self):
+            width = 29
+            height = max(28, self.spin.height() - 4)
+            x = self.spin.width() - width - 3
+            y = (self.spin.height() - height) // 2
+            upper = height // 2
+            self.up.setGeometry(x, y, width, upper)
+            self.down.setGeometry(x, y + upper, width, height - upper)
+            self.up.raise_()
+            self.down.raise_()
+
+        def eventFilter(self, watched, event):
+            if watched is self.spin and event.type() == QEvent.Type.Resize:
+                self.place()
+            return False
+
+        def refresh(self, *_):
+            self.up.setEnabled(self.spin.value() < self.spin.maximum())
+            self.down.setEnabled(self.spin.value() > self.spin.minimum())
+
+
     class AlgorithmPage(QWidget):
         result_ready = pyqtSignal(object)
 
@@ -960,10 +1006,8 @@ else:
                     border:1px solid #c9d3e0; border-radius:5px; padding:6px;
                     background:white; color:#22304b; min-height:22px; }
                 QComboBox QAbstractItemView { background:#ffffff; color:#182b4d;
-                    selection-background-color:#d6e6ff; selection-color:#102e60;
-                    border:1px solid #bdcce0; outline:0; }
-                QComboBox QAbstractItemView::item { min-height:28px; }
-                QCheckBox { color:#22304b; spacing:8px; }
+                    selection-background-color:#d6e6ff; selection-color:#102e60; }
+                QCheckBox { color:#22304b; }
                 QTableWidget { background:white; color:#22304b; gridline-color:#e5eaf1; }
                 QHeaderView::section { background:#e9eff9; color:#1f2f55;
                                        padding:7px; border:1px solid #d7e0ee; }
@@ -982,7 +1026,6 @@ else:
                 if name in SAMPLES:
                     self.source.addItem(name)
             self.source.setMinimumWidth(170)
-            self.source.setView(self._combo_view())
             load_button = QPushButton("Tải dữ liệu mẫu")
             load_button.clicked.connect(self._load_sample)
             import_button = QPushButton("Nhập Excel / JSON")
@@ -997,9 +1040,13 @@ else:
 
             opts = QGroupBox("2. Thuật toán và tham số")
             grid = QGridLayout(opts)
+            grid.setVerticalSpacing(8)
+            grid.setHorizontalSpacing(12)
+            grid.setContentsMargins(14, 22, 14, 14)
+            for row_index in range(6):
+                grid.setRowMinimumHeight(row_index, 40)
             self.algorithm = QComboBox()
             self.algorithm.addItems((BT, EHO))
-            self.algorithm.setView(self._combo_view())
             grid.addWidget(QLabel("Thuật toán"), 0, 0)
             grid.addWidget(self.algorithm, 0, 1)
             self.compare = QCheckBox("Chạy so sánh cả hai")
@@ -1018,11 +1065,10 @@ else:
                 row = 1 + i // 2
                 column = 2 * (i % 2)
                 grid.addWidget(QLabel(label), row, column)
-                grid.addWidget(widget, row, column + 1)
+                grid.addWidget(self._spin_control(widget), row, column + 1)
             self.priority = QComboBox()
             for key, label in PRIORITIES.items():
                 self.priority.addItem(label, key)
-            self.priority.setView(self._combo_view())
             grid.addWidget(QLabel("Ưu tiên Backtracking"), 5, 0)
             grid.addWidget(self.priority, 5, 1)
             self.first = QCheckBox("Dừng khi tìm nghiệm đầu tiên")
@@ -1048,7 +1094,6 @@ else:
             result_layout = QVBoxLayout(result_box)
             header = QHBoxLayout()
             self.result_selector = QComboBox()
-            self.result_selector.setView(self._combo_view())
             self.result_selector.currentIndexChanged.connect(self._draw_result)
             self.metrics = QLabel("Chưa có kết quả.")
             self.metrics.setWordWrap(True)
@@ -1070,17 +1115,12 @@ else:
             outer.addWidget(result_box, 1)
 
         @staticmethod
-        def _combo_view():
-            from PyQt6.QtWidgets import QListView
-            view = QListView()
-            view.setStyleSheet("""
-                QListView { background-color: #ffffff; color: #182b4d;
-                            border: 1px solid #b9c9df; }
-                QListView::item { color: #182b4d; padding: 7px 10px; }
-                QListView::item:selected { background: #d6e6ff; color: #102e60; }
-                QListView::item:hover { background: #ecf3ff; color: #102e60; }
-            """)
-            return view
+        def _spin_control(spin):
+            spin.setMinimumHeight(36)
+            spin.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+            spin.setStyleSheet("QSpinBox, QDoubleSpinBox { padding-right:36px; }")
+            spin._arrow_controls = _AlgorithmSpinArrows(spin)
+            return spin
 
         def _update_data(self):
             data = self.state.data

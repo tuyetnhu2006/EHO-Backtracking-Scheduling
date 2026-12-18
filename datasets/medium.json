@@ -192,7 +192,7 @@
         "Phục vụ"
       ],
       "targetHours": 30,
-      "targetNights": 2,
+      "targetNights": 4,
       "unavailable": [
         {
           "day": 6,
@@ -518,7 +518,7 @@
       "skills": [
         "Pha chế"
       ],
-      "targetHours": 0,
+      "targetHours": 20,
       "targetNights": 0,
       "unavailable": [],
       "wishes": []
@@ -531,7 +531,7 @@
       "skills": [
         "Phục vụ"
       ],
-      "targetHours": 15,
+      "targetHours": 19,
       "targetNights": 7,
       "unavailable": [
         {
