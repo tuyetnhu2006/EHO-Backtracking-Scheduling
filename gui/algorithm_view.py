@@ -910,6 +910,281 @@ class LocalServer(ThreadingHTTPServer):
     times = SHIFT_TIMES
 
 
+
+# Desktop view uses native Qt widgets, without requiring PyQt6-WebEngine.
+# The existing HTTP planner above remains usable as a standalone program.
+try:
+    from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+    from PyQt6.QtWidgets import (
+        QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QGroupBox, QLabel,
+        QComboBox, QSpinBox, QDoubleSpinBox, QCheckBox, QPushButton,
+        QTableWidget, QTableWidgetItem, QHeaderView, QFileDialog,
+        QMessageBox, QScrollArea, QAbstractItemView,
+    )
+except ImportError:
+    pass
+else:
+    class AlgorithmPage(QWidget):
+        result_ready = pyqtSignal(object)
+
+        def __init__(self, on_complete=None, parent=None):
+            super().__init__(parent)
+            if on_complete is not None:
+                self.result_ready.connect(on_complete)
+            self.state = Session(embedded=True)
+            self.state.on_complete = None  # Only apply a schedule when requested.
+            self._last_running = False
+            self._build()
+            self._update_data()
+            self.timer = QTimer(self)
+            self.timer.setInterval(250)
+            self.timer.timeout.connect(self._refresh)
+            self.timer.start()
+
+        def _build(self):
+            self.setObjectName("AlgorithmDesktopPage")
+            self.setStyleSheet("""
+                #AlgorithmDesktopPage { background:#eef2f7; color:#22304b; }
+                QGroupBox { background:white; border:1px solid #dce3ed;
+                            border-radius:10px; margin-top:12px; padding:14px; font-weight:600; }
+                QGroupBox::title { subcontrol-origin:margin; left:15px; padding:0 6px; }
+                QLabel { color:#22304b; }
+                QPushButton { border-radius:6px; padding:9px 15px;
+                              background:#e1e9f5; color:#172554; }
+                QPushButton:hover { background:#c9dcf6; }
+                QPushButton:disabled { color:#8a94a5; background:#eef1f4; }
+                QPushButton#RunButton, QPushButton#ApplyButton {
+                    background:#285ac7; color:white; font-weight:600; }
+                QPushButton#RunButton:hover, QPushButton#ApplyButton:hover { background:#1849a7; }
+                QComboBox, QSpinBox, QDoubleSpinBox {
+                    border:1px solid #c9d3e0; border-radius:5px; padding:6px;
+                    background:white; color:#22304b; min-height:22px; }
+                QTableWidget { background:white; color:#22304b; gridline-color:#e5eaf1; }
+                QHeaderView::section { background:#e9eff9; color:#1f2f55;
+                                       padding:7px; border:1px solid #d7e0ee; }
+            """)
+            outer = QVBoxLayout(self)
+            outer.setContentsMargins(18, 14, 18, 14)
+            outer.setSpacing(12)
+            title = QLabel("Thiết lập & thực thi thuật toán")
+            title.setStyleSheet("font-size:25px; font-weight:700; color:#1f1d5a;")
+            outer.addWidget(title)
+
+            data_box = QGroupBox("1. Dữ liệu đầu vào")
+            data_row = QHBoxLayout(data_box)
+            self.source = QComboBox()
+            for name in ("medium.json", "small.json", "large.json", "difficult.json"):
+                if name in SAMPLES:
+                    self.source.addItem(name)
+            self.source.setMinimumWidth(170)
+            load_button = QPushButton("Tải dữ liệu mẫu")
+            load_button.clicked.connect(self._load_sample)
+            import_button = QPushButton("Nhập Excel / JSON")
+            import_button.clicked.connect(self._load_file)
+            self.data_label = QLabel()
+            self.data_label.setWordWrap(True)
+            data_row.addWidget(self.source)
+            data_row.addWidget(load_button)
+            data_row.addWidget(import_button)
+            data_row.addWidget(self.data_label, 1)
+            outer.addWidget(data_box)
+
+            opts = QGroupBox("2. Thuật toán và tham số")
+            grid = QGridLayout(opts)
+            self.algorithm = QComboBox()
+            self.algorithm.addItems((BT, EHO))
+            grid.addWidget(QLabel("Thuật toán"), 0, 0)
+            grid.addWidget(self.algorithm, 0, 1)
+            self.compare = QCheckBox("Chạy so sánh cả hai")
+            grid.addWidget(self.compare, 0, 2, 1, 2)
+            self.fields = {}
+            names = ("max_states", "rounds", "population", "clans", "alpha", "beta", "seed")
+            for i, key in enumerate(names):
+                label, default_value, low, high = PARAMS[key]
+                widget = QDoubleSpinBox() if type(default_value) is float else QSpinBox()
+                widget.setRange(low, high)
+                if type(default_value) is float:
+                    widget.setDecimals(3)
+                    widget.setSingleStep(0.05)
+                widget.setValue(default_value)
+                self.fields[key] = widget
+                row = 1 + i // 2
+                column = 2 * (i % 2)
+                grid.addWidget(QLabel(label), row, column)
+                grid.addWidget(widget, row, column + 1)
+            self.priority = QComboBox()
+            for key, label in PRIORITIES.items():
+                self.priority.addItem(label, key)
+            grid.addWidget(QLabel("Ưu tiên Backtracking"), 5, 0)
+            grid.addWidget(self.priority, 5, 1)
+            self.first = QCheckBox("Dừng khi tìm nghiệm đầu tiên")
+            self.first.setChecked(True)
+            grid.addWidget(self.first, 5, 2, 1, 2)
+            outer.addWidget(opts)
+
+            action_row = QHBoxLayout()
+            self.run_button = QPushButton("▶  Chạy thuật toán")
+            self.run_button.setObjectName("RunButton")
+            self.run_button.clicked.connect(self._run)
+            self.stop_button = QPushButton("Dừng")
+            self.stop_button.setEnabled(False)
+            self.stop_button.clicked.connect(self.state.stop.set)
+            self.status = QLabel("Chưa chạy thuật toán.")
+            self.status.setWordWrap(True)
+            action_row.addWidget(self.run_button)
+            action_row.addWidget(self.stop_button)
+            action_row.addWidget(self.status, 1)
+            outer.addLayout(action_row)
+
+            result_box = QGroupBox("3. Kết quả phân ca")
+            result_layout = QVBoxLayout(result_box)
+            header = QHBoxLayout()
+            self.result_selector = QComboBox()
+            self.result_selector.currentIndexChanged.connect(self._draw_result)
+            self.metrics = QLabel("Chưa có kết quả.")
+            self.metrics.setWordWrap(True)
+            self.apply_button = QPushButton("Áp dụng lịch vào Lịch & kết quả")
+            self.apply_button.setObjectName("ApplyButton")
+            self.apply_button.clicked.connect(self._apply)
+            self.apply_button.setEnabled(False)
+            header.addWidget(QLabel("Xem kết quả:"))
+            header.addWidget(self.result_selector)
+            header.addWidget(self.metrics, 1)
+            header.addWidget(self.apply_button)
+            result_layout.addLayout(header)
+            self.table = QTableWidget(0, 8)
+            self.table.setHorizontalHeaderLabels(["Nhân viên", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "CN"])
+            self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+            self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+            self.table.setAlternatingRowColors(True)
+            result_layout.addWidget(self.table)
+            outer.addWidget(result_box, 1)
+
+        def _update_data(self):
+            data = self.state.data
+            if data:
+                self.data_label.setText(f'{self.state.name} | {len(data["employees"])} nhân viên | Tuần {data["startDate"]}')
+            else:
+                self.data_label.setText(self.state.notice or "Chưa có dữ liệu hợp lệ.")
+            self.run_button.setEnabled(bool(data) and not self.state.running)
+
+        def _load_sample(self):
+            name = self.source.currentText()
+            if not name:
+                return
+            try:
+                self.state.replace(parse_data(SAMPLES[name].read_bytes()), name)
+            except (ValueError, OSError) as exc:
+                QMessageBox.warning(self, "Lỗi dữ liệu", str(exc))
+            self._clear_results()
+            self._update_data()
+
+        def _load_file(self):
+            filename, _ = QFileDialog.getOpenFileName(self, "Nhập dữ liệu phân ca", str(ROOT),
+                                                        "Dữ liệu (*.json *.xlsx)")
+            if not filename:
+                return
+            try:
+                name = Path(filename).name
+                self.state.replace(parse_data(Path(filename).read_bytes()), name)
+            except (ValueError, OSError) as exc:
+                QMessageBox.warning(self, "Lỗi dữ liệu", str(exc))
+            self._clear_results()
+            self._update_data()
+
+        def _clear_results(self):
+            self.result_selector.blockSignals(True)
+            self.result_selector.clear()
+            self.result_selector.blockSignals(False)
+            self.table.setRowCount(0)
+            self.metrics.setText("Chưa có kết quả.")
+            self.apply_button.setEnabled(False)
+
+        def _run(self):
+            fields = {name: str(widget.value()) for name, widget in self.fields.items()}
+            fields.update(algorithm=self.algorithm.currentText(),
+                          first="yes" if self.first.isChecked() else "no",
+                          priority=self.priority.currentData())
+            if self.compare.isChecked():
+                fields["compare"] = "1"
+            try:
+                self.state.schedule(fields)
+            except ValueError as exc:
+                QMessageBox.warning(self, "Không thể chạy", str(exc))
+                return
+            self._clear_results()
+            self._last_running = True
+            self.run_button.setEnabled(False)
+            self.stop_button.setEnabled(True)
+            self.status.setText("Đang thực thi...")
+
+        def _refresh(self):
+            state = self.state
+            with state.lock:
+                running = state.running
+                current = state.current
+                percent = state.progress
+                elapsed = monotonic() - state.started if running else state.elapsed
+                notice = state.notice
+                done = set(state.results)
+            if running:
+                self.status.setText(f"Đang chạy {current} | {percent:.1f}% | {elapsed:.1f} giây")
+            if self._last_running and not running:
+                self.status.setText(notice or ("Đã hoàn tất." if done else "Không có kết quả."))
+                self.stop_button.setEnabled(False)
+                self._update_data()
+                self.result_selector.blockSignals(True)
+                self.result_selector.clear()
+                for name in (BT, EHO):
+                    if name in done:
+                        self.result_selector.addItem(name)
+                self.result_selector.blockSignals(False)
+                self._draw_result()
+            self._last_running = running
+
+        def _draw_result(self, *_):
+            name = self.result_selector.currentText()
+            with self.state.lock:
+                r = deepcopy(self.state.results.get(name))
+                data = deepcopy(self.state.data)
+            if not r or not data:
+                self.table.setRowCount(0)
+                self.apply_button.setEnabled(False)
+                return
+            quality = "Hợp lệ" if r.get("valid") else "Chưa hợp lệ"
+            extra = f'{r.get("states", 0):,} trạng thái' if name == BT else f'{r.get("rounds", 0):,} vòng, {r.get("evaluations", 0):,} lượt đánh giá'
+            self.metrics.setText(f'{quality} | Fitness: {r["fitness"]:g} | {r["seconds"]:.3f}s | {extra}')
+            people = data["employees"]
+            jobs = data["demands"]
+            self.table.setRowCount(len(people))
+            for i, employee in enumerate(people):
+                self.table.setItem(i, 0, QTableWidgetItem(employee["name"]))
+                for day, index in enumerate(r["cells"][7*i:7*i+7]):
+                    text = "Nghỉ"
+                    if 0 <= index < len(jobs):
+                        job = jobs[index]
+                        text = f'{job["shift"]} - {job["role"]}'
+                    self.table.setItem(i, day + 1, QTableWidgetItem(text))
+            self.apply_button.setEnabled(bool(r.get("valid")) and not self.state.running)
+
+        def _apply(self):
+            name = self.result_selector.currentText()
+            with self.state.lock:
+                result = deepcopy(self.state.results.get(name))
+                data = deepcopy(self.state.data)
+                source = self.state.name
+            if not result or not result.get("valid") or not data:
+                QMessageBox.warning(self, "Chưa thể áp dụng", "Chỉ có thể áp dụng lịch hợp lệ.")
+                return
+            self.result_ready.emit({"data": data, "results": {name: result}, "source": source})
+
+        def stop_server(self):
+            # Kept for compatibility with main.py created in the previous revision.
+            self.state.stop.set()
+            if hasattr(self, "timer"):
+                self.timer.stop()
+
+
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--screen":
         from main import QApplication, MainWindow, QFont

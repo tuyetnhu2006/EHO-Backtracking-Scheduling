@@ -24,6 +24,7 @@ from gui.schedule_view import ShiftResultPage
 from gui.dashboard import DashboardPage
 from gui.setting import SettingsPage
 from gui.comparison_view import ComparisonPage
+from gui.algorithm_view import AlgorithmPage
 
 
 class HeaderWidget(QFrame):
@@ -85,6 +86,7 @@ class MainWindow(QMainWindow):
         self.btn_shift = QPushButton(" Quản lý ca làm")
         self.btn_schedule = QPushButton(" Lịch & kết quả")
         self.btn_settings = QPushButton(" Cài đặt")
+        self.btn_algorithm = QPushButton(" Thuật toán")
         self.btn_comparison = QPushButton(" So sánh thuật toán")
 
         self.btn_dashboard.setIcon(
@@ -106,6 +108,7 @@ class MainWindow(QMainWindow):
         self.btn_settings.setIcon(
             qta.icon("fa5s.cog", color="white")
         )
+        self.btn_algorithm.setIcon(qta.icon("fa5s.code", color="white"))
         self.btn_comparison.setIcon(qta.icon("fa5s.chart-bar", color="white"))
 
         buttons = [
@@ -113,6 +116,7 @@ class MainWindow(QMainWindow):
             self.btn_employee,
             self.btn_shift,
             self.btn_schedule,
+            self.btn_algorithm,
             self.btn_comparison,
             self.btn_settings
         ]
@@ -132,6 +136,7 @@ class MainWindow(QMainWindow):
         self.schedule_page = ShiftResultPage()
         self.settings_page = SettingsPage()
         self.comparison_page = ComparisonPage()
+        self.algorithm_page = AlgorithmPage(self.apply_algorithm_result)
 
         self.stack.addWidget(self.dashboard_page)   # 0
         self.stack.addWidget(self.employee_page)    # 1
@@ -139,6 +144,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.schedule_page)    # 3
         self.stack.addWidget(self.settings_page)    # 4
         self.stack.addWidget(self.comparison_page)  # 5
+        self.stack.addWidget(self.algorithm_page)   # 6
 
         body_layout.addWidget(self.sidebar)
         body_layout.addWidget(self.stack)
@@ -167,6 +173,10 @@ class MainWindow(QMainWindow):
 
         self.btn_comparison.clicked.connect(
             lambda: self.stack.setCurrentIndex(5)
+        )
+
+        self.btn_algorithm.clicked.connect(
+            lambda: self.stack.setCurrentIndex(6)
         )
 
     def setup_style(self):
@@ -274,6 +284,7 @@ if __name__ == "__main__":
     app.setFont(QFont("Segoe UI", 10))
 
     window = MainWindow()
+    app.aboutToQuit.connect(window.algorithm_page.stop_server)
     window.show()
 
     sys.exit(app.exec())
