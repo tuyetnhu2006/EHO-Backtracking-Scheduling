@@ -4,7 +4,7 @@ import argparse
 import csv
 from math import isfinite
 from pathlib import Path
-from statistics import mean
+from statistics import mean, stdev
 import sys
 from time import perf_counter
 from unittest.mock import patch
@@ -25,6 +25,10 @@ CSV_FIELDS = (
     "algorithm",
     "trials",
     "mean_runtime_seconds",
+    "min_runtime_seconds",
+    "max_runtime_seconds",
+    "std_runtime_seconds",
+    "runtime_samples_seconds",
     "best_fitness",
     "mean_fitness",
     "valid_schedule_rate",
@@ -130,11 +134,16 @@ def _summarize(dataset, algorithm, trials, parameters=None):
     valid_count = sum(trial["valid"] for trial in trials)
     fitnesses = [trial["fitness"] for trial in trials]
     search_states = [trial["search_states"] for trial in trials]
+    runtimes = [trial["runtime"] for trial in trials]
     row = {
         "dataset": dataset,
         "algorithm": algorithm,
         "trials": len(trials),
-        "mean_runtime_seconds": f'{mean(t["runtime"] for t in trials):.6f}',
+        "mean_runtime_seconds": f"{mean(runtimes):.9f}",
+        "min_runtime_seconds": f"{min(runtimes):.9f}",
+        "max_runtime_seconds": f"{max(runtimes):.9f}",
+        "std_runtime_seconds": f"{stdev(runtimes):.9f}" if len(runtimes) > 1 else "0.000000000",
+        "runtime_samples_seconds": ";".join(f"{runtime:.9f}" for runtime in runtimes),
         "best_fitness": f"{min(fitnesses):.6f}",
         "mean_fitness": f"{mean(fitnesses):.6f}",
         "valid_schedule_rate": f"{valid_count / len(trials):.4f}",
@@ -191,7 +200,7 @@ def run_benchmarks(
                           f"Trial {trial_index + 1}: {error}", flush=True)
                     continue
                 trial_results.append(result)
-                print(f"[SUCCESS] runtime={result['runtime']:.4f}s | "
+                print(f"[SUCCESS] runtime={result['runtime']:.9f}s | "
                       f"fitness={result['fitness']:.4f} | valid={result['valid']}",
                       flush=True)
             if not trial_results:

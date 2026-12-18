@@ -925,22 +925,23 @@ except ImportError:
     pass
 else:
     class _AlgorithmSpinArrows(QObject):
+        """Small, integrated up/down controls inside the numeric input."""
         def __init__(self, spin):
             super().__init__(spin)
             self.spin = spin
             spin.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
-            self.up = QPushButton("▲", spin)
-            self.down = QPushButton("▼", spin)
+            self.up = QPushButton("⌃", spin)
+            self.down = QPushButton("⌄", spin)
             for button in (self.up, self.down):
                 button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 button.setCursor(Qt.CursorShape.PointingHandCursor)
                 button.setStyleSheet("""
-                    QPushButton { color:#1F1D5A; background:#E8F1FC;
-                        border:1px solid #AFC2DD; border-radius:3px;
-                        font-size:10px; padding:0; }
-                    QPushButton:hover { background:#C9DDF9; }
-                    QPushButton:pressed { background:#9DBFEB; }
-                    QPushButton:disabled { color:#AAB4C3; background:#F3F4F6; }
+                    QPushButton { color:#355a90; background:#f1f5fc;
+                        border:0; border-left:1px solid #d5dfed;
+                        border-radius:0; font-size:15px; font-weight:600; padding:0; }
+                    QPushButton:hover { color:#1d4fc1; background:#dfebfc; }
+                    QPushButton:pressed { background:#c9dcf8; }
+                    QPushButton:disabled { color:#a5b2c5; background:#f7f9fc; }
                 """)
             self.up.clicked.connect(spin.stepUp)
             self.down.clicked.connect(spin.stepDown)
@@ -950,9 +951,9 @@ else:
             self.place()
 
         def place(self):
-            width = 29
+            width = 23
             height = max(28, self.spin.height() - 4)
-            x = self.spin.width() - width - 3
+            x = max(0, self.spin.width() - width - 3)
             y = (self.spin.height() - height) // 2
             upper = height // 2
             self.up.setGeometry(x, y, width, upper)
@@ -968,7 +969,6 @@ else:
         def refresh(self, *_):
             self.up.setEnabled(self.spin.value() < self.spin.maximum())
             self.down.setEnabled(self.spin.value() > self.spin.minimum())
-
 
     class AlgorithmPage(QWidget):
         result_ready = pyqtSignal(object)
@@ -1040,16 +1040,20 @@ else:
 
             opts = QGroupBox("2. Thuật toán và tham số")
             grid = QGridLayout(opts)
-            grid.setVerticalSpacing(8)
-            grid.setHorizontalSpacing(12)
-            grid.setContentsMargins(14, 22, 14, 14)
-            for row_index in range(6):
-                grid.setRowMinimumHeight(row_index, 40)
+            grid.setContentsMargins(18, 24, 18, 18)
+            grid.setHorizontalSpacing(16)
+            grid.setVerticalSpacing(11)
+            for col in (1, 3, 5):
+                grid.setColumnStretch(col, 1)
+            for row_index in range(4):
+                grid.setRowMinimumHeight(row_index, 44)
+
             self.algorithm = QComboBox()
             self.algorithm.addItems((BT, EHO))
+            self.algorithm.setMinimumHeight(36)
             grid.addWidget(QLabel("Thuật toán"), 0, 0)
             grid.addWidget(self.algorithm, 0, 1)
-            self.compare = QCheckBox("Chạy so sánh cả hai")
+            self.compare = QCheckBox("So sánh cả hai")
             grid.addWidget(self.compare, 0, 2, 1, 2)
             self.fields = {}
             names = ("max_states", "rounds", "population", "clans", "alpha", "beta", "seed")
@@ -1061,19 +1065,23 @@ else:
                     widget.setDecimals(3)
                     widget.setSingleStep(0.05)
                 widget.setValue(default_value)
+                widget.setMinimumWidth(100)
+                widget.setMaximumWidth(285)
                 self.fields[key] = widget
-                row = 1 + i // 2
-                column = 2 * (i % 2)
+                row = 1 + i // 3
+                column = 2 * (i % 3)
                 grid.addWidget(QLabel(label), row, column)
                 grid.addWidget(self._spin_control(widget), row, column + 1)
+
             self.priority = QComboBox()
             for key, label in PRIORITIES.items():
                 self.priority.addItem(label, key)
-            grid.addWidget(QLabel("Ưu tiên Backtracking"), 5, 0)
-            grid.addWidget(self.priority, 5, 1)
-            self.first = QCheckBox("Dừng khi tìm nghiệm đầu tiên")
+            self.priority.setMinimumHeight(36)
+            grid.addWidget(QLabel("Ưu tiên Backtracking"), 3, 2)
+            grid.addWidget(self.priority, 3, 3)
+            self.first = QCheckBox("Dừng ở nghiệm đầu tiên")
             self.first.setChecked(True)
-            grid.addWidget(self.first, 5, 2, 1, 2)
+            grid.addWidget(self.first, 3, 4, 1, 2)
             outer.addWidget(opts)
 
             action_row = QHBoxLayout()
@@ -1108,6 +1116,7 @@ else:
             result_layout.addLayout(header)
             self.table = QTableWidget(0, 8)
             self.table.setHorizontalHeaderLabels(["Nhân viên", "Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "CN"])
+            self.table.verticalHeader().hide()
             self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
             self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
             self.table.setAlternatingRowColors(True)
@@ -1118,7 +1127,7 @@ else:
         def _spin_control(spin):
             spin.setMinimumHeight(36)
             spin.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
-            spin.setStyleSheet("QSpinBox, QDoubleSpinBox { padding-right:36px; }")
+            spin.setStyleSheet("QSpinBox, QDoubleSpinBox { padding-right:29px; }")
             spin._arrow_controls = _AlgorithmSpinArrows(spin)
             return spin
 
