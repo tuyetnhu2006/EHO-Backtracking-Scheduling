@@ -932,8 +932,6 @@ else:
             spin.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
             self.up = QPushButton("⌃", spin)
             self.down = QPushButton("⌄", spin)
-            self.up = QPushButton("⌃", spin)
-            self.down = QPushButton("⌄", spin)
             for button in (self.up, self.down):
                 button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
                 button.setCursor(Qt.CursorShape.PointingHandCursor)
