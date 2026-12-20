@@ -58,6 +58,7 @@ class WindowBar(QWidget):
 class Navigation(QObject):
     select = pyqtSignal(int)
     algorithm_complete = pyqtSignal(object)
+    draft_requested = pyqtSignal(object)
 
 
 def run(server, url):
@@ -74,19 +75,39 @@ def run(server, url):
     layout.setSpacing(0)
     # The same header and sidebar stay mounted for all six pages.
     team = MainWindow()
+    nav = Navigation(host)
     web = QWebEngineView()
     web.page().setBackgroundColor(QColor("#EEF2F7"))
     team.stack.addWidget(web)
     server.embedded = True
     server.times = team.shift_page.SHIFT_TIMES
-    server.request_draft = DraftBridge(team).requested.emit
+    server.request_draft = lambda state, name, version: nav.draft_requested.emit((state, name, version))
 
     def show_screen(index):
         team.stack.setCurrentIndex(index)
-        stack.setCurrentWidget(team)
+
+    def show_planner():
+        team.stack.setCurrentWidget(web)
 
     def sync_algorithm_result(payload):
-        team.apply_algorithm_result(payload)
+        team.preview_algorithm_result(payload)
+
+    def import_draft(request):
+        state, name, version = request
+        if state.version != version or state.running or name not in state.results:
+            return
+        page = team.schedule_page
+        try:
+            employees = [(person["name"], person["skills"][0]) for person in team.employee_page.employees]
+            week = make_draft(state.data, state.results[name], page.published_weeks, employees,
+                              team.shift_page.SHIFT_TIMES, page.STAFF_PER_SHIFT, page.MAX_SHIFTS_PER_WEEK)
+        except ValueError as error:
+            QMessageBox.warning(host, "Không thể nhập bản nháp", str(error))
+            return
+        schedules = dict(page.schedules)
+        schedules.update(week)
+        page.apply_algorithm_result(state.data, schedules, name, state.results[name])
+        show_screen(3)
 
     def back():
         if team.stack.currentWidget() is not web:
@@ -106,6 +127,8 @@ def run(server, url):
 
     nav.select.connect(show_screen)
     nav.algorithm_complete.connect(sync_algorithm_result)
+    nav.draft_requested.connect(import_draft)
+    team.btn_algorithm.clicked.connect(show_planner)
     server.open_screen = nav.select.emit
     server.on_algorithm_complete = nav.algorithm_complete.emit
     layout.addWidget(WindowBar(host, back))
