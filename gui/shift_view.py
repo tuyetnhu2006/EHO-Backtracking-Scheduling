@@ -17,21 +17,16 @@ class AddShiftDialog(QDialog):
         super().__init__(parent)
         self.setWindowTitle("Thêm ca làm")
         self.setMinimumWidth(390)
-
         layout = QVBoxLayout(self)
         form = QFormLayout()
-
         self.date_input = QDateEdit(selected_date)
         self.date_input.setCalendarPopup(True)
         self.date_input.setDisplayFormat("dd/MM/yyyy")
-
         self.shift_input = QComboBox()
         self.shift_input.addItems(list(shifts))
-
         self.employee_input = QComboBox()
         for name, role in employees:
             self.employee_input.addItem(f"{name} — {role}", name)
-
         form.addRow("Ngày:", self.date_input)
         form.addRow("Ca làm:", self.shift_input)
         form.addRow("Nhân viên:", self.employee_input)
@@ -60,7 +55,6 @@ class ShiftManagementPage(QWidget):
         Path(__file__).resolve().parents[1] / "datasets" / "schedules.json"
     )
 
-    # Keep this list consistent with the current demo employee list in schedule_view.py.
     EMPLOYEES = [
         ("Trần Hoài An", "Pha chế"),
         ("Nguyễn Kim Anh", "Thu ngân"),
@@ -172,12 +166,9 @@ class ShiftManagementPage(QWidget):
                 border: none; border-bottom: 1px solid #E5EAF0; padding: 10px 4px;
             }
         """)
-
         root = QVBoxLayout(self)
         root.setContentsMargins(22, 18, 22, 18)
         root.setSpacing(13)
-
-        # Page title and primary action.
         header = QHBoxLayout()
         title_block = QVBoxLayout()
         title = QLabel("▦  Shift Management")
@@ -188,14 +179,11 @@ class ShiftManagementPage(QWidget):
         title_block.addWidget(subtitle)
         header.addLayout(title_block)
         header.addStretch()
-
         self.add_button = QPushButton("+ Thêm ca làm")
         self.add_button.setObjectName("PrimaryButton")
         self.add_button.clicked.connect(self._add_assignment)
         header.addWidget(self.add_button)
         root.addLayout(header)
-
-        # Week navigation and filters.
         controls = QHBoxLayout()
         self.previous_button = QPushButton("‹")
         self.previous_button.setFixedWidth(48)
@@ -208,7 +196,6 @@ class ShiftManagementPage(QWidget):
         self.next_button.clicked.connect(lambda: self._move_week(7))
         self.today_button = QPushButton("Tuần này")
         self.today_button.clicked.connect(self._go_to_current_week)
-
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText("Tìm nhân viên...")
         self.search_input.textChanged.connect(self._refresh_calendar)
@@ -218,7 +205,6 @@ class ShiftManagementPage(QWidget):
         self.shift_filter = QComboBox()
         self.shift_filter.addItems(["Tất cả ca", "Sáng", "Chiều", "Nghỉ"])
         self.shift_filter.currentIndexChanged.connect(self._refresh_calendar)
-
         controls.addWidget(self.previous_button)
         controls.addWidget(self.week_label)
         controls.addWidget(self.next_button)
@@ -228,14 +214,11 @@ class ShiftManagementPage(QWidget):
         controls.addWidget(self.position_filter, 1)
         controls.addWidget(self.shift_filter, 1)
         root.addLayout(controls)
-
-        # Main calendar card.
         card = QFrame()
         card.setObjectName("CalendarCard")
         card_layout = QVBoxLayout(card)
         card_layout.setContentsMargins(18, 14, 18, 14)
         card_layout.setSpacing(8)
-
         card_header = QHBoxLayout()
         calendar_title = QLabel("Lịch ca tuần")
         calendar_title.setStyleSheet("font-size: 18px; font-weight: bold;")
@@ -246,7 +229,6 @@ class ShiftManagementPage(QWidget):
         card_header.addWidget(self._legend("Chiều 15:00–22:00", "#FDE8C8", "#A45D12"))
         card_header.addWidget(self._legend("Sáng 07:00–15:00", "#DDF0FC", "#2876A8"))
         card_layout.addLayout(card_header)
-
         self.week_table = QTableWidget()
         self.week_table.setColumnCount(8)
         self.week_table.setHorizontalHeaderLabels(["Nhân viên"] * 8)
@@ -265,7 +247,6 @@ class ShiftManagementPage(QWidget):
         self.week_table.setMinimumHeight(480)
         card_layout.addWidget(self.week_table)
         root.addWidget(card, 1)
-
         self.status_label = QLabel("")
         self.status_label.setObjectName("SubTitle")
         root.addWidget(self.status_label)
@@ -308,7 +289,6 @@ class ShiftManagementPage(QWidget):
         position = self.position_filter.currentText()
         selected_shift = self.shift_filter.currentText()
         result = []
-
         for name, role in self.EMPLOYEES:
             if keyword and keyword not in name.casefold():
                 continue
@@ -332,16 +312,13 @@ class ShiftManagementPage(QWidget):
         self.week_label.setText(
             f"{first_day.toString('d')} – {last_day.toString('d MMMM, yyyy')}"
         )
-
         headers = ["Nhân viên"]
         day_names = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
         for index, day in enumerate(dates):
             headers.append(f"{day_names[index]} · {day.toString('dd/MM')}")
         self.week_table.setHorizontalHeaderLabels(headers)
-
         employees = self._filtered_employees()
         self.week_table.setRowCount(len(employees) + 1)
-
         visible_shift_filter = self.shift_filter.currentText()
         for row, (name, role) in enumerate(employees):
             name_item = QTableWidgetItem(f"{name}\n{role}")
@@ -349,7 +326,6 @@ class ShiftManagementPage(QWidget):
             name_item.setFont(self._bold_font(10))
             name_item.setTextAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
             self.week_table.setItem(row, 0, name_item)
-
             for column, day in enumerate(dates, start=1):
                 assignments = self._day_assignments(day)
                 assigned_shift = None
@@ -357,7 +333,6 @@ class ShiftManagementPage(QWidget):
                     if name in assignments.get(shift, []):
                         assigned_shift = shift
                         break
-
                 if visible_shift_filter == "Nghỉ" and assigned_shift is not None:
                     display = "—"
                     background = "#FFFFFF"
@@ -372,20 +347,16 @@ class ShiftManagementPage(QWidget):
                         background, foreground = "#DDF0FC", "#2876A8"
                     else:
                         background, foreground = "#FDE8C8", "#A45D12"
-
                 item = QTableWidgetItem(display)
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 item.setBackground(QBrush(QColor(background)))
                 item.setForeground(QBrush(QColor(foreground)))
                 item.setFont(self._bold_font(9))
                 self.week_table.setItem(row, column, item)
-
-        # Daily totals use the complete schedule, not the filtered employee rows.
         footer_row = len(employees)
         footer_title = QTableWidgetItem("Tổng người mỗi ngày")
         footer_title.setFont(self._bold_font(9))
         self.week_table.setItem(footer_row, 0, footer_title)
-
         total_assigned = 0
         shortage_days = 0
         for column, day in enumerate(dates, start=1):
@@ -404,7 +375,6 @@ class ShiftManagementPage(QWidget):
             if day == QDate.currentDate():
                 item.setBackground(QBrush(QColor("#EEF4FC")))
             self.week_table.setItem(footer_row, column, item)
-
         self.week_table.setRowHeight(footer_row, 42)
         self.status_label.setText(
             f"Đang hiển thị {len(employees)} nhân viên · "
@@ -423,13 +393,11 @@ class ShiftManagementPage(QWidget):
         dialog = AddShiftDialog(self, self.EMPLOYEES, self.selected_date, self.SHIFTS)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-
         chosen_date, shift, employee_name = dialog.values()
         key = self._date_key(chosen_date)
         day_data = self.schedules.setdefault(key, {"Sáng": [], "Chiều": []})
         day_data.setdefault("Sáng", [])
         day_data.setdefault("Chiều", [])
-
         if employee_name in day_data["Sáng"] or employee_name in day_data["Chiều"]:
             QMessageBox.warning(
                 self, "Không thể phân công",
@@ -442,12 +410,10 @@ class ShiftManagementPage(QWidget):
                 f"Ca {shift.lower()} đã có đủ 2 nhân viên theo cấu hình hiện tại."
             )
             return
-
         day_data[shift].append(employee_name)
         if not self._save_schedules():
             day_data[shift].remove(employee_name)
             return
-
         self.selected_date = chosen_date
         self._refresh_calendar()
         QMessageBox.information(self, "Đã cập nhật", "Đã thêm nhân viên vào ca làm và lưu lịch.")
